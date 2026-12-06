@@ -424,3 +424,37 @@ hides real bugs *and* invents fake ones):
   object every access) and only exist on the right classes (`FocusLost` on
   `TextBox`, `MouseButton1Click` on buttons) — `AGENTS.md`'s own guidance.
 - Color props must reject strings (`invalid value for BackgroundColor3`).
+
+## Browser extension (`extension/`, MV3)
+
+`extension/` is a complete, self-contained MV3 port of `user.js` (not a wrapper): capture,
+substitution rules, automatic blocking, hold → edit → release, Repeater, persistent history,
+popup and a full options page. It is packaged as `burpimpure-x-<version>.zip` (manifest at zip root).
+
+- **Two worlds + background**: `src/page-hook.js` is a `world: "MAIN"` content script at
+  `document_start` (patches fetch/XHR; page CSP does not apply). `src/content.js` (isolated)
+  pushes config, relays captures/decisions, and mounts the panel in the top frame.
+  `src/background.js` owns history (`bipx_hist_index` + one `bipx_h_<id>` key per item),
+  the badge, context menus and the `toggle-panel` command.
+- **Panel = open ShadowRoot**, not an iframe (no `frame-src` CSP risk). CSS is a constructable
+  stylesheet (`panel-css.js`), so `style-src` cannot block it. Events are delegated from a
+  `window` capture listener and replayed with `composedPath()`; handlers MUST use
+  `evTarget(e)` (path[0]) instead of `e.target`, which is retargeted to the shadow host.
+  Toggles bind to the invisible `<input>` (it covers the switch; `.sl` has
+  `pointer-events:none`) and read `checked` on `click` — the checkbox is toggled by the
+  pre-click activation even when a page stops propagation.
+- **Config sync**: `shared.js` is loaded in every context. Content/pages read config with
+  `BIPX.loadConfig()` (config keys only) and write single keys; the background only writes
+  history/stats. Content pushes `{__BIPX_CFG__:true, dir:'down'}` to the hook on load and on
+  every storage change; the hook posts `hello` so a late content script can reply.
+- **Decision ordering matters**: `waitDecision(id)` MUST be registered before posting a held
+  item, otherwise a fast decision (or the synchronous test harness) is lost. Release adds the
+  id to `__autoFwd`, so the matching response is not held again (one click per transaction).
+- **Hook tests** (`tests/hook.test.mjs`) run the real `page-hook.js` in a `node:vm` with
+  fake `window`/fetch/XHR. Each env needs a **fresh XHR class**: hooks patch the prototype,
+  so reusing one class across tests chains wrappers and corrupts `__bipx`.
+- **UI tests** (`tests/panel.dom.test.mjs`, `tests/pages.dom.test.mjs`) use jsdom when
+  available (`npm i -D jsdom`, or `BIPX_JSDOM=<path>`), and skip otherwise. `npm test` runs
+  everything; `--test-force-exit` is needed because the panel sets a 30s interval.
+- **History export** reads `bipx_hist_index` + item keys directly from `chrome.storage.local`
+  instead of a giant `history:all` message, avoiding message-size limits.

@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BurpImpure X — Opções</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header class="top">
+    <img src="icons/icon48.png" alt="">
+    <div class="titles">
+      <h1>BurpImpure <b>X</b></h1>
+      <p id="version">v1.0.0 — interceptor fetch/XHR estilo Burp Suite</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btn-shortcuts">Atalhos</button>
+      <button class="btn" id="btn-test">Como usar</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="side">
+      <button class="nav on" data-tab="general">Geral</button>
+      <button class="nav" data-tab="rules">Substituição</button>
+      <button class="nav" data-tab="blocks">Bloqueios</button>
+      <button class="nav" data-tab="history">Histórico</button>
+      <button class="nav" data-tab="data">Dados</button>
+      <div class="side-foot">
+        <div class="mini-stat"><span id="st-captured">0</span> capturados</div>
+        <div class="mini-stat"><span id="st-blocked">0</span> bloqueados</div>
+        <div class="mini-stat"><span id="st-patched">0</span> reescritos</div>
+      </div>
+    </nav>
+
+    <main>
+      <!-- GERAL -->
+      <section class="tab on" id="tab-general">
+        <h2>Geral</h2>
+        <div class="card">
+          <h3>Captura</h3>
+          <label class="row"><span>Capturar tráfego (fetch/XHR)</span><label class="tog"><input type="checkbox" id="tog-capture"><span class="sl"></span></label></label>
+          <label class="row"><span>Esconder GETs limpos (2xx sem corpo)</span><label class="tog"><input type="checkbox" id="tog-filter"><span class="sl"></span></label></label>
+          <div class="row">
+            <span>Máximo de itens no histórico</span>
+            <input type="number" id="in-max" min="20" max="2000" step="10" class="num">
+            <button class="btn" id="btn-save-max">Salvar</button>
+          </div>
+          <p class="hint">O histórico é compartilhado entre sites, fica no armazenamento da extensão e sobrevive a reloads. Corpos são truncados para manter o uso de disco sob controle.</p>
+        </div>
+
+        <div class="card">
+          <h3>Sites desativados</h3>
+          <div class="row">
+            <input type="text" id="in-site" placeholder="exemplo.com ou *.exemplo.com" class="grow">
+            <button class="btn primary" id="btn-add-site">Adicionar</button>
+          </div>
+          <div id="sites-list" class="chips"></div>
+          <p class="hint">Nestes hosts o hook não captura nem intercepta. Você também pode desativar pelo painel (Config → Ativo neste site) ou pelo menu de contexto.</p>
+        </div>
+
+        <div class="card">
+          <h3>Aparência</h3>
+          <div class="colors" id="theme-grid"></div>
+          <div class="row"><button class="btn" id="btn-theme-reset">Restaurar tema padrão</button></div>
+          <div class="row">
+            <span>Papel de parede (URL)</span>
+            <input type="text" id="wp-url" placeholder="https://exemplo.com/fundo.jpg" class="grow">
+          </div>
+          <div class="row">
+            <span>Opacidade</span>
+            <input type="range" id="wp-op" min="0" max="1" step="0.01">
+            <span class="val" id="wp-op-v">0.10</span>
+          </div>
+          <div class="row">
+            <span>Brilho</span>
+            <input type="range" id="wp-br" min="0.2" max="2" step="0.01">
+            <span class="val" id="wp-br-v">1.00</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- REGRAS -->
+      <section class="tab" id="tab-rules">
+        <div class="head-row">
+          <h2>Regras de substituição</h2>
+          <div class="head-actions">
+            <button class="btn" id="btn-import-rules">Importar</button>
+            <button class="btn" id="btn-export-rules">Exportar</button>
+            <button class="btn primary" id="btn-add-rule">＋ Nova condição</button>
+            <input type="file" id="file-rules" accept="application/json,.json" hidden>
+          </div>
+        </div>
+        <p class="hint">Aplicadas no page world, antes de o site receber a resposta (ou antes de a requisição ser enviada). Texto, chave JSON (com deep search), regex e troca de status HTTP.</p>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead><tr><th></th><th>Modo</th><th>URL contém</th><th>Find</th><th>Replace</th><th>Fase</th><th>Métodos</th><th></th></tr></thead>
+            <tbody id="rules-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="rules-empty">Nenhuma condição. Crie uma para reescrever respostas.</div>
+      </section>
+
+      <!-- BLOQUEIOS -->
+      <section class="tab" id="tab-blocks">
+        <div class="head-row">
+          <h2>Bloqueios automáticos</h2>
+          <div class="head-actions">
+            <button class="btn" id="btn-import-blocks">Importar</button>
+            <button class="btn" id="btn-export-blocks">Exportar</button>
+            <button class="btn primary" id="btn-add-block">＋ Nova regra</button>
+            <input type="file" id="file-blocks" accept="application/json,.json" hidden>
+          </div>
+        </div>
+        <p class="hint">Bloqueiam sem pedir decisão: request (não envia), response (não entrega) ou ambos. A URL é substring; vazio = todas.</p>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead><tr><th></th><th>URL contém</th><th>Método</th><th>Fase</th><th></th></tr></thead>
+            <tbody id="blocks-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="blocks-empty">Nenhuma regra de bloqueio.</div>
+
+        <div class="card mt">
+          <h3>URLs ignoradas</h3>
+          <div class="row"><input type="text" id="in-ignored" placeholder="https://site.com/api/ruido" class="grow"><button class="btn" id="btn-add-ignored">Adicionar</button></div>
+          <div id="ignored-list" class="chips"></div>
+          <p class="hint">Ignoradas não aparecem no painel (mas continuam passando).</p>
+        </div>
+        <div class="card">
+          <h3>URLs bloqueadas</h3>
+          <div class="row"><input type="text" id="in-blocked" placeholder="https://site.com/api/ruido" class="grow"><button class="btn danger" id="btn-add-blocked">Adicionar</button></div>
+          <div id="blocked-list" class="chips"></div>
+          <p class="hint">Bloqueadas são recusadas imediatamente (fetch rejeita / XHR aborta) e somem do painel.</p>
+        </div>
+      </section>
+
+      <!-- HISTÓRICO -->
+      <section class="tab" id="tab-history">
+        <div class="head-row">
+          <h2>Histórico <span class="count" id="h-count">0</span></h2>
+          <div class="head-actions">
+            <button class="btn" id="btn-h-refresh">Atualizar</button>
+            <button class="btn" id="btn-h-export">JSON</button>
+            <button class="btn" id="btn-h-har">HAR</button>
+            <button class="btn" id="btn-h-import">Importar</button>
+            <button class="btn danger" id="btn-h-clear">Limpar</button>
+            <input type="file" id="file-h" accept="application/json,.json,.har" hidden>
+          </div>
+        </div>
+        <div class="row">
+          <input type="text" id="h-search" placeholder="Filtrar por URL, método ou status…" class="grow">
+        </div>
+        <div class="table-wrap tall">
+          <table class="tbl">
+            <thead><tr><th>Método</th><th>Status</th><th>URL</th><th>Quando</th><th>Duração</th><th>Tamanho</th><th></th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="history-empty">Nenhuma captura ainda.</div>
+      </section>
+
+      <!-- DADOS -->
+      <section class="tab" id="tab-data">
+        <h2>Dados e backup</h2>
+        <div class="card">
+          <h3>Backup completo</h3>
+          <div class="row">
+            <button class="btn primary" id="btn-data-export">Exportar configuração</button>
+            <button class="btn" id="btn-data-import">Importar configuração</button>
+            <input type="file" id="file-data" accept="application/json,.json" hidden>
+          </div>
+          <p class="hint">Inclui regras de substituição, bloqueios, listas de URLs, tema, preferências e sites desativados. O histórico é exportado na aba Histórico.</p>
+        </div>
+        <div class="card">
+          <h3>Zona de perigo</h3>
+          <div class="row">
+            <button class="btn danger" id="btn-reset-stats">Zerar estatísticas</button>
+            <button class="btn danger" id="btn-reset">Resetar tudo</button>
+          </div>
+          <p class="hint">Resetar tudo apaga configurações e histórico deste dispositivo.</p>
+        </div>
+        <div class="card">
+          <h3>Sobre</h3>
+          <p class="about">
+            <b>BurpImpure X</b> é uma extensão MV3 que reproduz e amplia o userscript BurpImpure:
+            captura fetch/XHR, intercepta (segurar → editar → soltar/bloquear), bloqueia automaticamente,
+            reescreve corpos (texto/JSON/regex), troca o status HTTP e oferece Repeater, cURL, HAR e
+            histórico persistente entre sites. O painel é renderizado em Shadow DOM, então CSS,
+            <code>pointer-events</code> e listeners de captura do site não o quebram.
+          </p>
+          <p class="hint">Atalho padrão: <b>Alt+Shift+B</b>. Ajuste em <b>chrome://extensions/shortcuts</b>.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- modais -->
+  <div class="modal-bg" id="m-rule">
+    <div class="modal">
+      <div class="modal-h" id="f-title">Nova condição</div>
+      <div class="modal-b">
+        <div class="fgroup">
+          <label class="flabel">Modo</label>
+          <select id="f-mode" class="finput">
+            <option value="text">Texto literal</option>
+            <option value="var">Chave JSON (valor)</option>
+            <option value="regex">Expressão regular</option>
+            <option value="code">Status HTTP</option>
+          </select>
+        </div>
+        <div class="fgroup"><label class="flabel">URL contém (vazio = todas)</label><input id="f-url" class="finput" placeholder="/api/"></div>
+        <div class="fgroup" id="f-find-wrap"><label class="flabel" id="f-find-label">Find</label><input id="f-find" class="finput"></div>
+        <div class="fgroup"><label class="flabel" id="f-replace-label">Replace</label><input id="f-replace" class="finput"></div>
+        <div class="fgroup" id="f-phase-wrap"><label class="flabel">Fase</label>
+          <select id="f-phase" class="finput"><option value="response">Resposta</option><option value="request">Requisição</option><option value="both">Ambas</option></select>
+        </div>
+        <div class="opts">
+          <label><input type="checkbox" id="f-get" checked> GET</label>
+          <label><input type="checkbox" id="f-post" checked> POST</label>
+          <label id="f-deep-wrap"><input type="checkbox" id="f-deep"> Deep search</label>
+        </div>
+        <div class="hint-box" id="f-hint"></div>
+      </div>
+      <div class="modal-f"><button class="btn" id="f-cancel">Cancelar</button><button class="btn primary" id="f-save">Salvar</button></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="m-block">
+    <div class="modal">
+      <div class="modal-h" id="b-title">Nova regra de bloqueio</div>
+      <div class="modal-b">
+        <div class="fgroup"><label class="flabel">URL contém (vazio = todas)</label><input id="b-url" class="finput" placeholder="/api/"></div>
+        <div class="fgroup"><label class="flabel">Método</label><select id="b-method" class="finput"><option value="ANY">Qualquer</option><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></div>
+        <div class="fgroup"><label class="flabel">Fase</label><select id="b-phase" class="finput"><option value="request">Request</option><option value="response">Response</option></select></div>
+      </div>
+      <div class="modal-f"><button class="btn" id="b-cancel">Cancelar</button><button class="btn primary" id="b-save">Salvar</button></div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="m-detail">
+    <div class="modal wide">
+      <div class="modal-h" id="d-title">Detalhe</div>
+      <div class="modal-b" id="d-body"></div>
+      <div class="modal-f"><button class="btn" id="d-close">Fechar</button></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="shared.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

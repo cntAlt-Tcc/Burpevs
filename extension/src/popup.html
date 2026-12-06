@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BurpImpure X</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <div class="titles">
+      <div class="title">BurpImpure <b>X</b></div>
+      <div class="sub" id="version">v1.0.0</div>
+    </div>
+    <span class="pill" id="site-pill">—</span>
+  </header>
+
+  <div class="site-row">
+    <div class="site-host" id="site-host">…</div>
+    <label class="tog" title="Ativar/desativar neste site">
+      <input type="checkbox" id="site-tog"><span class="sl"></span>
+    </label>
+  </div>
+
+  <div class="actions">
+    <button id="open" class="btn primary">Abrir painel</button>
+    <button id="opts" class="btn">Opções</button>
+  </div>
+
+  <section>
+    <h3>Interceptação</h3>
+    <label class="row"><span>Ligar interceptação</span><label class="tog"><input type="checkbox" id="icp-on"><span class="sl"></span></label></label>
+    <label class="row"><span>Segurar envio</span><label class="tog"><input type="checkbox" id="hold-req"><span class="sl"></span></label></label>
+    <label class="row"><span>Segurar recepção</span><label class="tog"><input type="checkbox" id="hold-res"><span class="sl"></span></label></label>
+  </section>
+
+  <section>
+    <h3>Captura</h3>
+    <label class="row"><span>Capturar tráfego</span><label class="tog"><input type="checkbox" id="capture"><span class="sl"></span></label></label>
+    <label class="row"><span>Esconder GETs limpos</span><label class="tog"><input type="checkbox" id="filter-get"><span class="sl"></span></label></label>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="n" id="st-captured">0</div><div class="l">capturados</div></div>
+    <div class="stat"><div class="n" id="st-blocked">0</div><div class="l">bloqueados</div></div>
+    <div class="stat"><div class="n" id="st-patched">0</div><div class="l">reescritos</div></div>
+  </section>
+
+  <div class="actions">
+    <button id="clear" class="btn danger">Limpar histórico</button>
+  </div>
+
+  <div class="hint">Atalho <b>Alt+Shift+B</b> mostra/oculta o painel. Clique com o botão direito na página para mais opções.</div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

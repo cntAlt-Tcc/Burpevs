@@ -1,0 +1,13 @@
+{
+  "name": "burpimpure-x-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BurpImpure X — browser extension (MV3) with fetch/XHR interception, rules, repeater and a Shadow-DOM panel.",
+  "scripts": {
+    "test": "node --test --test-force-exit tests/*.test.mjs",
+    "test:dom": "BIPX_JSDOM=jsdom node --test --test-force-exit tests/panel.dom.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}
