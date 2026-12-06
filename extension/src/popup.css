@@ -1,0 +1,56 @@
+:root {
+  --accent:#c8ff00; --dim:#7a9900; --bg:#080808; --sf:#0f0f0f; --ra:#161616;
+  --bd:#1e1e1e; --bd2:#2a2a2a; --tx:#e2e2e2; --sub:#888; --danger:#ff3d3d;
+  --warn:#ffaa00; --ok:#22cc66;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  width:320px; background:var(--bg); color:var(--tx); font-family:var(--mono);
+  font-size:12px; padding:10px 10px 12px; -webkit-font-smoothing:antialiased;
+}
+header { display:flex; align-items:center; gap:8px; padding-bottom:9px; border-bottom:1px solid var(--bd); }
+header img { width:32px; height:32px; border-radius:8px; }
+.titles { flex:1 1 auto; min-width:0; }
+.title { font-size:13px; font-weight:700; letter-spacing:.3px; }
+.title b { color:var(--accent); }
+.sub { font-size:9px; color:var(--sub); }
+.pill { font-size:9px; color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 40%,transparent); border-radius:999px; padding:2px 6px; }
+.site-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--bd); }
+.site-host { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--sub); font-size:10px; }
+.actions { display:flex; gap:6px; margin:9px 0; }
+.btn {
+  flex:1 1 auto; height:30px; border-radius:8px; background:var(--ra); border:1px solid var(--bd2);
+  color:var(--tx); font-size:10px; cursor:pointer; font-family:var(--mono);
+}
+.btn:hover { border-color:var(--dim); }
+.btn.primary { background:color-mix(in srgb,var(--accent) 14%,var(--ra)); border-color:color-mix(in srgb,var(--accent) 45%,transparent); color:var(--accent); }
+.btn.primary:hover { background:color-mix(in srgb,var(--accent) 22%,var(--ra)); }
+.btn.danger { color:var(--danger); border-color:color-mix(in srgb,var(--danger) 40%,transparent); }
+.btn.danger:hover { background:color-mix(in srgb,var(--danger) 12%,var(--ra)); }
+.btn:disabled { opacity:.4; cursor:not-allowed; }
+section { border:1px solid var(--bd); border-radius:9px; background:var(--sf); margin-bottom:8px; overflow:hidden; }
+section h3 { font-size:8.5px; letter-spacing:.7px; text-transform:uppercase; color:var(--sub); padding:6px 9px; border-bottom:1px solid var(--bd); font-weight:600; }
+.row { display:flex; align-items:center; gap:8px; padding:7px 9px; border-bottom:1px solid var(--bd); font-size:10px; }
+.row:last-child { border-bottom:0; }
+.row > span { flex:1 1 auto; }
+.tog { position:relative; display:inline-flex; width:30px; height:17px; flex:0 0 auto; cursor:pointer; }
+.tog input { position:absolute; opacity:0; width:0; height:0; }
+.tog .sl { position:absolute; inset:0; background:var(--bd2); border-radius:999px; transition:background .15s; }
+.tog .sl::after { content:""; position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:var(--sub); transition:transform .15s,background .15s; }
+.tog input:checked + .sl { background:color-mix(in srgb,var(--accent) 30%,var(--bd2)); }
+.tog input:checked + .sl::after { transform:translateX(13px); background:var(--accent); }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; border:0; background:transparent; }
+.stat { border:1px solid var(--bd); border-radius:8px; background:var(--sf); padding:7px 4px; text-align:center; }
+.stat .n { font-size:16px; color:var(--accent); font-variant-numeric:tabular-nums; }
+.stat .l { font-size:7.5px; color:var(--sub); text-transform:uppercase; letter-spacing:.4px; }
+.hint { font-size:8.5px; line-height:1.5; color:var(--sub); padding:2px 1px; }
+.hint b { color:var(--tx); }
+.toast {
+  position:fixed; left:10px; right:10px; bottom:10px; padding:7px 10px; border-radius:8px;
+  background:var(--ra); border:1px solid var(--bd2); color:var(--tx); font-size:10px;
+  opacity:0; transform:translateY(6px); transition:opacity .15s,transform .15s; pointer-events:none;
+}
+.toast.on { opacity:1; transform:none; }
+.toast.ok { color:var(--ok); border-color:color-mix(in srgb,var(--ok) 55%,transparent); }
+.toast.err { color:var(--danger); border-color:color-mix(in srgb,var(--danger) 55%,transparent); }
