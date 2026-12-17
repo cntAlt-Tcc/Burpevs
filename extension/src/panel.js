@@ -991,17 +991,19 @@
       let headers;
       try { headers = JSON.parse(q('#ie-headers').value || '{}'); }
       catch (_) { toast('Headers: JSON inválido', 'err'); return; }
-      decide(h, {
-        drop: false,
-        req: {
-          method: String(q('#ie-method').value || 'GET').toUpperCase(),
-          url: q('#ie-url').value,
-          headers,
-          body: q('#ie-body').value,
-        },
-      });
+      const req = {
+        method: String(q('#ie-method').value || 'GET').toUpperCase(),
+        url: q('#ie-url').value,
+        headers,
+      };
+      const original = h.reqB == null ? '' : String(h.reqB);
+      const body = q('#ie-body').value;
+      if (body !== original) req.body = body;
+      decide(h, { drop: false, req });
     } else {
-      decide(h, { drop: false, resBody: q('#ie-rbody').value });
+      const original = h.resB == null ? '' : String(h.resB);
+      const body = q('#ie-rbody').value;
+      decide(h, body !== original ? { drop: false, resBody: body } : { drop: false });
     }
   }
 
