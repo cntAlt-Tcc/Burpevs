@@ -52,8 +52,23 @@ object ProxyServer {
                     if (n < 0) break
                     read += n
                 }
-                if (read == 2 && reply[0].toInt() == 5 && reply[1].toInt() == 0) "SOCKS5 ok"
-                else "SOCKS5 sem resposta"
+                if (read != 2 || reply[0].toInt() != 5 || reply[1].toInt() != 0) {
+                    return "SOCKS5 sem resposta"
+                }
+                val output = socket.getOutputStream()
+                // Port 53 is relayed raw (not MITM), so this checks the
+                // upstream network without polluting the capture history.
+                output.write(byteArrayOf(5, 1, 0, 1, 1, 1, 1, 1, 0, 53))
+                output.flush()
+                val connect = ByteArray(10)
+                var got = 0
+                while (got < connect.size) {
+                    val n = input.read(connect, got, connect.size - got)
+                    if (n < 0) break
+                    got += n
+                }
+                if (got >= 2 && connect[1].toInt() == 0) "SOCKS5 ok, upstream ok"
+                else "SOCKS5 ok, upstream falhou"
             }
         } catch (e: Exception) {
             "SOCKS5 erro: ${e.message}"
