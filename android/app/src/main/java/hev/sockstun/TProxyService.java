@@ -216,10 +216,12 @@ public class TProxyService extends VpnService {
             }
         }
         if (!ipv4.isEmpty()) {
-            for (int i = 0; i < Math.min(2, ipv4.size()); i++) {
-                builder.addDnsServer(ipv4.get(i));
+            int added = 0;
+            for (InetAddress address : ipv4) {
+                if (added >= 2) break;
+                if (addDnsServer(builder, address)) added++;
             }
-            return;
+            if (added > 0) return;
         }
         // The VPN is IPv4-only, so prefer IPv4 resolvers. If the underlying
         // network only advertises IPv6 DNS, those queries bypass the tunnel.
@@ -227,13 +229,21 @@ public class TProxyService extends VpnService {
             int added = 0;
             for (InetAddress address : dns) {
                 if (added >= 2) break;
-                builder.addDnsServer(address);
-                added++;
+                if (addDnsServer(builder, address)) added++;
             }
             if (added > 0) return;
         }
         builder.addDnsServer("1.1.1.1");
         builder.addDnsServer("8.8.8.8");
+    }
+
+    private boolean addDnsServer(Builder builder, InetAddress address) {
+        try {
+            builder.addDnsServer(address);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private void showNotification() {
