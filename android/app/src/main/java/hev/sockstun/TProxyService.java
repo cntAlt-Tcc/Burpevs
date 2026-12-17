@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
 
@@ -37,6 +38,14 @@ public class TProxyService extends VpnService {
     private static native boolean TProxyIsRunning();
 
     private static native long[] TProxyGetStats();
+
+    public static boolean isNativeRunning() {
+        try {
+            return TProxyIsRunning();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     static {
         System.loadLibrary("hev-socks5-tunnel");
@@ -87,13 +96,15 @@ public class TProxyService extends VpnService {
 
             tunFd = builder.establish();
             if (tunFd == null) {
+                ProxyState.INSTANCE.recordError("VPN não autorizada ou interface TUN indisponível");
                 stopSelf();
                 return;
             }
 
             showNotification();
-            ProxyServer.INSTANCE.start(this, 1080);
-            if (!ProxyServer.INSTANCE.isRunning()) {
+            int proxyPort = ProxyServer.INSTANCE.start(this, 0);
+            if (!ProxyServer.INSTANCE.isRunning() || proxyPort <= 0) {
+                ProxyState.INSTANCE.recordError("Proxy local não conseguiu abrir uma porta");
                 stopVpn();
                 return;
             }
@@ -103,22 +114,29 @@ public class TProxyService extends VpnService {
                     "  mtu: 1500\n" +
                     "  icmp: 'reply'\n" +
                     "socks5:\n" +
-                    "  port: 1080\n" +
+                    "  port: " + proxyPort + "\n" +
                     "  address: '127.0.0.1'\n" +
                     "  udp: 'udp'\n" +
                     "misc:\n" +
-                    "  task-stack-size: 8192\n" +
-                    "  log-level: warn\n";
+                    "  task-stack-size: 81920\n" +
+                    "  log-file: stderr\n" +
+                    "  log-level: info\n";
             try (FileOutputStream out = new FileOutputStream(config, false)) {
                 out.write(conf.getBytes());
             }
 
-            if (!TProxyStartService(config.getAbsolutePath(), tunFd.getFd())) {
+            boolean started = TProxyStartService(config.getAbsolutePath(), tunFd.getFd());
+            Log.i("BIPX", "proxyPort=" + proxyPort + " nativeStarted=" + started);
+            if (!started) {
+                ProxyState.INSTANCE.recordError("tun2socks não iniciou (config/ABI nativa)");
                 stopVpn();
                 return;
             }
+            ProxyState.INSTANCE.recordError(null);
             ProxyState.INSTANCE.setVpnRunning(true);
         } catch (Throwable t) {
+            Log.e("BIPX", "startVpn failed", t);
+            ProxyState.INSTANCE.recordError(t.getClass().getSimpleName() + ": " + t.getMessage());
             stopVpn();
         }
     }
@@ -139,6 +157,7 @@ public class TProxyService extends VpnService {
             tunFd = null;
         }
         stopForeground(true);
+        Log.i("BIPX", "VPN stopped");
         stopSelf();
     }
 

@@ -554,3 +554,19 @@ working. Document this prominently; it is an Android platform limit, not a bug.
   `README.md` documents this. Toggle **MITM HTTPS** off for those apps.
 - `HistoryStore` saves are debounced (400 ms) and `flush()` runs through the
   same single-thread executor, so shutdown writes the latest snapshot.
+### VPN/CA fixes (v1.0.1)
+
+- **CA signer provider**: Android already has a provider named `BC`, so
+  `setProvider("BC")` used the platform BC and failed with
+  `no such algorithm: SHA256withRSA for provider BC`. Always pass the bundled
+  `BouncyCastleProvider` **instance** to `JcaContentSignerBuilder` and
+  `JcaX509CertificateConverter`; do not rely on the provider name.
+- **tun2socks task stack is bytes**: `misc.task-stack-size: 8192` (8 KB) made
+  the native tunnel fail/crash. Use `81920` (sockstun's default is 81920).
+- **Dynamic proxy port**: `ProxyServer.start(..., 0)` binds an ephemeral
+  loopback port and returns it; the native config must use that returned port,
+  not a hard-coded 1080.
+- **MITM HTTPS defaults off** so the VPN keeps internet working out of the box.
+  Enable it only after installing the CA; pinning apps still break.
+- **Config → Diagnóstico** shows VPN/proxy/native/CA state and
+  `ProxyState.lastError`. Use it before guessing why traffic is not captured.

@@ -1,5 +1,7 @@
 package com.burpimpure.android.net
 
+import android.util.Log
+
 import io.netty.bootstrap.Bootstrap
 import io.netty.channel.ChannelFutureListener
 import io.netty.channel.ChannelHandlerContext
@@ -31,6 +33,8 @@ class Socks5InitialHandler : SimpleChannelInboundHandler<Socks5InitialRequest>()
     }
 
     override fun exceptionCaught(ctx: ChannelHandlerContext, cause: Throwable) {
+        ProxyState.recordError("SOCKS: ${cause.javaClass.simpleName}: ${cause.message}")
+        Log.w("BIPX", "SOCKS exception", cause)
         ctx.close()
     }
 }
@@ -66,6 +70,10 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
             .connect(host, port)
             .addListener(ChannelFutureListener { future ->
                 if (!future.isSuccess) {
+                    val cause = future.cause()
+                    val msg = "connect $host:$port: ${cause?.javaClass?.simpleName ?: "?"}: ${cause?.message ?: ""}"
+                    ProxyState.recordError(msg)
+                    Log.w("BIPX", msg, cause)
                     ctx.writeAndFlush(
                         DefaultSocks5CommandResponse(Socks5CommandStatus.FAILURE, Socks5AddressType.IPv4),
                     )
@@ -96,6 +104,8 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
                             pipeline.addLast(RelayHandler(upstream))
                         }
                     } catch (e: Exception) {
+                        ProxyState.recordError("MITM $host:$port: ${e.message}")
+                        Log.e("BIPX", "MITM install failed for $host:$port", e)
                         client.close()
                         upstream.close()
                     }
@@ -104,6 +114,8 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
     }
 
     override fun exceptionCaught(ctx: ChannelHandlerContext, cause: Throwable) {
+        ProxyState.recordError("SOCKS command: ${cause.javaClass.simpleName}: ${cause.message}")
+        Log.w("BIPX", "SOCKS command exception", cause)
         ctx.close()
     }
 }

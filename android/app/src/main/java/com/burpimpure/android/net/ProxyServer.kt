@@ -1,6 +1,7 @@
 package com.burpimpure.android.net
 
 import android.content.Context
+import android.util.Log
 import com.burpimpure.android.ca.CaManager
 import io.netty.bootstrap.ServerBootstrap
 import io.netty.channel.Channel
@@ -21,10 +22,15 @@ object ProxyServer {
     var running: Boolean = false
         private set
 
+    @Volatile
+    private var boundPort: Int = 0
+
     fun isRunning(): Boolean = running
 
-    fun start(context: Context, port: Int = 1080) {
-        if (running) return
+    fun port(): Int = boundPort
+
+    fun start(context: Context, port: Int = 0): Int {
+        if (running) return boundPort
 
         Thread({
             try {
@@ -48,14 +54,19 @@ object ProxyServer {
                     }
                 })
             server = bootstrap.bind("127.0.0.1", port).sync().channel()
+            boundPort = (server!!.localAddress() as java.net.InetSocketAddress).port
             running = true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            ProxyState.recordError("Proxy local: ${e.javaClass.simpleName}: ${e.message}")
+            Log.e("BIPX", "proxy start failed", e)
             stop()
         }
+        return boundPort
     }
 
     fun stop() {
         running = false
+        boundPort = 0
         try {
             server?.close()?.sync()
         } catch (_: Exception) {

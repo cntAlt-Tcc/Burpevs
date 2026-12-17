@@ -49,6 +49,7 @@ object CaManager {
     private const val CA_CN = "BurpImpure X CA"
     private const val PREFS = "bipx_ca"
 
+    private val bc = BouncyCastleProvider()
     private var appContext: Context? = null
     private var caKey: PrivateKey? = null
     private var caCert: X509Certificate? = null
@@ -65,7 +66,10 @@ object CaManager {
         if (caCert != null && caKey != null) return
         synchronized(lock) {
             if (caCert != null && caKey != null) return
-            Security.addProvider(BouncyCastleProvider())
+            try {
+                Security.addProvider(bc)
+            } catch (_: Exception) {
+            }
             val ctx = appContext ?: error("CaManager.init() not called")
             val file = File(ctx.filesDir, CA_FILE)
             val password = password(ctx)
@@ -97,6 +101,8 @@ object CaManager {
         ensure()
         return caCert!!
     }
+
+    fun isReady(): Boolean = caCert != null && caKey != null
 
     fun caPem(): String {
         val der = caCertificate().encoded
@@ -159,8 +165,8 @@ object CaManager {
         )
         builder.addExtension(Extension.subjectKeyIdentifier, false, ext.createSubjectKeyIdentifier(pair.public))
         builder.addExtension(Extension.authorityKeyIdentifier, false, ext.createAuthorityKeyIdentifier(pair.public))
-        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider("BC").build(pair.private)
-        return JcaX509CertificateConverter().setProvider("BC").getCertificate(builder.build(signer))
+        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider(bc).build(pair.private)
+        return JcaX509CertificateConverter().setProvider(bc).getCertificate(builder.build(signer))
     }
 
     private fun buildLeafCert(host: String, pair: KeyPair): X509Certificate {
@@ -196,8 +202,8 @@ object CaManager {
         builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(generalName))
         builder.addExtension(Extension.subjectKeyIdentifier, false, ext.createSubjectKeyIdentifier(pair.public))
         builder.addExtension(Extension.authorityKeyIdentifier, false, ext.createAuthorityKeyIdentifier(ca))
-        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider("BC").build(key)
-        return JcaX509CertificateConverter().setProvider("BC").getCertificate(builder.build(signer))
+        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider(bc).build(key)
+        return JcaX509CertificateConverter().setProvider(bc).getCertificate(builder.build(signer))
     }
 
     private fun generateKeyPair(bits: Int = 2048): KeyPair {

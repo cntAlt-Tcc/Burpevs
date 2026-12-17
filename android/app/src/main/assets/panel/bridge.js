@@ -137,7 +137,7 @@
     const key = BIPX.KEYS.settings;
     chrome.storage.local.get([key], raw => {
       const s = (raw && raw[key]) || {};
-      cb.checked = s.mitmHttps !== false;
+      cb.checked = s.mitmHttps === true;
     });
     cb.addEventListener('change', () => {
       chrome.storage.local.get([key], raw => {
@@ -150,6 +150,26 @@
     });
   }
   installMitmToggle();
+
+  function installDiagnostics() {
+    const page = shadow.querySelector('#pg-cfg');
+    if (!page) return;
+    const cfg = page.querySelector('.cfg');
+    if (!cfg) return;
+    const row = document.createElement('div');
+    row.className = 'cfg-row';
+    row.innerHTML = '<span class="grow">Diagnóstico (VPN/proxy/CA)</span>' +
+      '<button type="button" class="btn" id="bipx-diag">Ver</button>';
+    const anchor = page.querySelector('#tog-site')?.closest('.cfg-row');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor);
+    else cfg.appendChild(row);
+    const btn = row.querySelector('#bipx-diag');
+    if (btn) btn.addEventListener('click', () => {
+      try { alert(Android.diagnostics()); }
+      catch (e) { alert(String(e)); }
+    });
+  }
+  installDiagnostics();
 
   try { Android.sendDown(JSON.stringify({ __BIPX_RESYNC__: true })); } catch (_) {}
 

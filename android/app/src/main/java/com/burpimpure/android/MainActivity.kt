@@ -19,6 +19,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.webkit.WebResourceRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -174,6 +175,7 @@ class MainActivity : AppCompatActivity() {
         }
         WebView.setWebContentsDebuggingEnabled(true)
         webView.addJavascriptInterface(NativeBridge(this), "Android")
+        webView.webChromeClient = WebChromeClient()
         ProxyState.attach(webView)
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
