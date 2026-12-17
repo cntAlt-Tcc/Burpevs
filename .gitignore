@@ -1,0 +1,15 @@
+# Android build outputs and local configuration
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.apk
+*.aab
+
+# Local release archive produced during development
+/burpimpure-x-*.zip
+
+# Node test dependencies
+node_modules/

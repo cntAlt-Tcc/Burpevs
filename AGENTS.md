@@ -458,3 +458,79 @@ popup and a full options page. It is packaged as `burpimpure-x-<version>.zip` (m
   everything; `--test-force-exit` is needed because the panel sets a 30s interval.
 - **History export** reads `bipx_hist_index` + item keys directly from `chrome.storage.local`
   instead of a giant `history:all` message, avoiding message-size limits.
+
+## Android app (`android/`)
+
+`android/` is a separate Android app (Kotlin + Java + WebView) that ports the
+BurpImpure X model to the device: local VPN + tun2socks + SOCKS5 + Netty MITM
+proxy + user CA. It is not built by the userscript workflow.
+
+### Build / test
+
+- Toolchain: JDK 17, Android SDK 35, AGP 8.6.1, Kotlin 1.9.24, Gradle 8.7
+  (wrapper included). `compileSdk/targetSdk 35`, `minSdk 26`.
+- `cd android && ./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.
+- `./gradlew testDebugUnitTest` → 14 JVM tests for `RuleEngine`.
+- The built APK was validated with `aapt dump badging` and contains all four
+  `libhev-socks5-tunnel.so` ABIs plus `assets/panel/*`.
+
+### Architecture
+
+- `hev.sockstun.TProxyService` is the `VpnService`. It builds the TUN
+  (`10.8.0.2/32`, `fd00::2/128`, DNS `1.1.1.1`, all routes), starts
+  `ProxyServer` on `127.0.0.1:1080`, writes a hev-socks5-tunnel config, and
+  calls the JNI `TProxyStartService(path, fd)`.
+- The native library is the MIT-licensed `libhev-socks5-tunnel.so` extracted
+  from the sockstun 9.0 APK (`scripts/fetch-tun2socks.sh`). Its `JNI_OnLoad`
+  registers natives for `hev/sockstun/TProxyService`; keep that class name and
+  the four native signatures.
+- `ProxyServer` is a Netty SOCKS5 server. `Socks5Handler` handles CONNECT and
+  UDP ASSOCIATE; `MitmInstaller` installs the MITM for 80/443 (unless the
+  `mitmHttps` setting is false for 443, in which case it relays raw).
+- `MitmHandler`/`UpstreamHandler` aggregate HTTP/1.1, run `RuleEngine`, hold
+  via `HoldManager`, and write the result. `SniHandler` + `CaManager.leafContext`
+  generate a leaf cert per SNI; the upstream uses a validating
+  `SslContextBuilder.forClient()` with ALPN forced to HTTP/1.1.
+- `CaManager` stores a PKCS12 CA in app-private files with a random password in
+  `EncryptedSharedPreferences` (`MasterKeys`, security-crypto 1.0.0). The CA
+  install uses `KeyChain.createInstallIntent()`.
+- `NativeBridge` is the `@JavascriptInterface` named `Android`. It implements
+  `storageGet/Set/Remove/Clear`, `history*`, `sendDown` (decisions/repeater/
+  resync), `saveFile`, `copy`, `installCa`, `startVpn/stopVpn`, `toast`.
+- `assets/panel/` is a copy of the extension panel (`shared.js`,
+  `panel-css.js`, `panel.js`) plus `bridge.js`, which shims the
+  `chrome.storage`/`chrome.runtime` subset and mounts the panel. Native pushes
+  use `window.__bipxOnCapture/OnHeld/OnHistory*/OnRepeaterResult/
+  __bipxStorageChanged`.
+- The app excludes itself from the VPN (`addDisallowedApplication`), so the
+  proxy, repeater and WebView do not loop.
+
+### Android pitfalls found while building
+
+- `AsyncMapping` lives in `io.netty.util`, not `io.netty.handler.ssl`.
+- `security-crypto:1.0.0` has `MasterKeys`, not `MasterKey`; use the
+  `EncryptedSharedPreferences.create(fileName, masterKeyAlias, context, ...)`
+  overload.
+- Kotlin `Thread({ ... }, "name")` needs the parentheses; `Thread { ... },
+  "name"` does not compile.
+- `HttpHeaderValues.CLOSE` (not `HttpHeaderNames.CLOSE`) is the header value.
+- `SimpleChannelInboundHandler(..., false)` is required when copying/releasing
+  the request/response manually; always release the original after copying.
+- Remove `Socks5InitialRequestDecoder` after the initial handshake, and remove
+  the SOCKS command decoder/handler before installing the MITM.
+- Held items need `phase = "request"/"response"`; the panel filters by it.
+- For non-textual/encoded responses, pass the raw bytes through
+  (`copyResponseRaw`) and only apply code-override rules; never replace the
+  body with an empty string.
+- `NativeBridge` methods run on the WebView thread; `startVpn`/`stopVpn` and
+  any Activity intent must go through `runOnUiThread`.
+- The panel uses a single window capture listener; jsdom tests must dispatch
+  `MouseEvent` with `composed: true` to cross the shadow boundary.
+
+### HTTPS reality
+
+Without root, HTTPS interception only works for apps that trust a
+user-installed CA and do not pin. Apps targeting API 24+ do not trust user CAs
+by default, so most production apps break while MITM is on. The Config toggle
+`mitmHttps` (native default true) turns 443 into a raw relay so those apps keep
+working. Document this prominently; it is an Android platform limit, not a bug.
