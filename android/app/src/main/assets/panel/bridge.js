@@ -174,8 +174,8 @@
     const v = parse(json);
     if (v) BIPX.Panel.onHeld(v);
   };
-  window.__bipxOnHeldClear = function () {
-    BIPX.Panel.onHeldClear();
+  window.__bipxOnHeldClear = function (id) {
+    BIPX.Panel.onHeldClear(id);
   };
   window.__bipxOnHistoryReset = function (json) {
     BIPX.Panel.onHistoryReset(parse(json) || []);

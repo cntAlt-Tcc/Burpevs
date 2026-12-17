@@ -380,6 +380,7 @@
         <div class="fgroup"><div class="flabel">Body</div><textarea class="ftextarea tall" id="ie-body" spellcheck="false"></textarea></div>
       </div>
       <div id="ie-res" class="hidden">
+        <div class="fgroup"><div class="flabel">Status code (vazio = manter)</div><input class="finput" id="ie-rstatus" type="number" min="100" max="599" autocomplete="off"></div>
         <div class="fgroup"><div class="flabel">Response body (edite antes de soltar)</div><textarea class="ftextarea tall" id="ie-rbody" spellcheck="false"></textarea></div>
       </div>
     </div>
@@ -974,6 +975,7 @@
       q('#ie-headers').value = JSON.stringify(h.reqH || {}, null, 2);
       q('#ie-body').value = h.reqB == null ? '' : String(h.reqB);
     } else {
+      q('#ie-rstatus').value = h.overrideStatus != null ? String(h.overrideStatus) : (h.status != null ? String(h.status) : '');
       q('#ie-rbody').value = h.resB == null ? '' : String(h.resB);
     }
     showOverlay('icp');
@@ -1001,9 +1003,13 @@
       if (body !== original) req.body = body;
       decide(h, { drop: false, req });
     } else {
+      const dec = { drop: false };
       const original = h.resB == null ? '' : String(h.resB);
       const body = q('#ie-rbody').value;
-      decide(h, body !== original ? { drop: false, resBody: body } : { drop: false });
+      if (body !== original) dec.resBody = body;
+      const st = parseInt(q('#ie-rstatus').value, 10);
+      if (Number.isFinite(st) && st >= 100 && st <= 599 && st !== h.status) dec.resStatus = st;
+      decide(h, dec);
     }
   }
 
@@ -1760,9 +1766,10 @@
     updateBadge();
   };
 
-  P.onHeldClear = function () {
+  P.onHeldClear = function (id) {
     if (!S.mounted) return;
-    S.held = [];
+    if (id) S.held = S.held.filter(h => h.id !== id);
+    else S.held = [];
     renderHeld();
     updateBadge();
   };

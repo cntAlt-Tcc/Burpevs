@@ -534,3 +534,23 @@ user-installed CA and do not pin. Apps targeting API 24+ do not trust user CAs
 by default, so most production apps break while MITM is on. The Config toggle
 `mitmHttps` (native default true) turns 443 into a raw relay so those apps keep
 working. Document this prominently; it is an Android platform limit, not a bug.
+
+### Android follow-ups (v1.0.0)
+
+- **Ignored URLs** (`bipx_ignored`, set by the detail's *Ignorar*) bypass
+  capture/rules/hold entirely: `MitmHandler` forwards the request raw and
+  `UpstreamHandler` relays the response unchanged.
+- **Held queue resync**: `bridge.js` sends `{__BIPX_RESYNC__:true}` after the
+  panel mounts, and `MainActivity` attaches the WebView before `loadUrl`, so a
+  WebView reload does not lose held items. `emitHeldClear(id)` removes only one
+  item; no id clears all.
+- **Response status override** is exposed in the intercept editor and applied
+  by `UpstreamHandler` (`Decision.resStatus`).
+- **Toggle changes**: turning intercept off forwards everything
+  (`HoldManager.forwardAll`); turning `holdReq`/`holdRes` off forwards just that
+  phase (`forwardPhase`).
+- **Known limits**: `HttpObjectAggregator` caps bodies at 8 MB and buffers
+  streaming responses (SSE/WebSocket); large/streaming transfers can fail.
+  `README.md` documents this. Toggle **MITM HTTPS** off for those apps.
+- `HistoryStore` saves are debounced (400 ms) and `flush()` runs through the
+  same single-thread executor, so shutdown writes the latest snapshot.

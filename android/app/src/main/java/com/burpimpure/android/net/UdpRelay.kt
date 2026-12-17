@@ -3,6 +3,7 @@ package com.burpimpure.android.net
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelInboundHandlerAdapter
 import io.netty.handler.codec.socksx.v5.DefaultSocks5CommandResponse
+import io.netty.handler.codec.socksx.v5.Socks5AddressType
 import io.netty.handler.codec.socksx.v5.Socks5CommandRequest
 import io.netty.handler.codec.socksx.v5.Socks5CommandStatus
 import java.net.DatagramPacket
@@ -18,7 +19,7 @@ object UdpRelay {
             DatagramSocket(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
         } catch (e: Exception) {
             ctx.writeAndFlush(
-                DefaultSocks5CommandResponse(Socks5CommandStatus.FAILURE, req.dstAddrType()),
+                DefaultSocks5CommandResponse(Socks5CommandStatus.FAILURE, Socks5AddressType.IPv4),
             )
             ctx.close()
             return
@@ -28,7 +29,7 @@ object UdpRelay {
         ctx.writeAndFlush(
             DefaultSocks5CommandResponse(
                 Socks5CommandStatus.SUCCESS,
-                req.dstAddrType(),
+                Socks5AddressType.IPv4,
                 "127.0.0.1",
                 port,
             ),

@@ -44,6 +44,7 @@ const val MAX_BODY = 8 * 1024 * 1024
 class ConnectionState {
     var current: Capture? = null
     var start: Long = 0L
+    var ignored: Boolean = false
     val queue = ArrayDeque<FullHttpRequest>()
 }
 
@@ -61,6 +62,7 @@ object MitmInstaller {
         if (port == 443) {
             val clientSsl = SslContextBuilder.forClient()
                 .applicationProtocolConfig(h1Alpn())
+                .endpointIdentificationAlgorithm("HTTPS")
                 .build()
             up.addLast("ssl", SslHandler(clientSsl.newEngine(upstream.alloc(), host, port)))
             up.addLast("http", HttpClientCodec())
@@ -157,9 +159,23 @@ class MitmHandler(
     }
 
     private fun process(req: FullHttpRequest) {
+        state.ignored = false
         val method = req.method().name()
         val url = absoluteUrl(req, host, port)
         req.setUri(originForm(req.uri()))
+        if (RuleEngine.isIgnored(url)) {
+            state.ignored = true
+            state.current = Capture(method = method, url = url)
+            state.start = System.currentTimeMillis()
+            if (!upstream.isActive) {
+                sendError(ctx.channel(), HttpResponseStatus.BAD_GATEWAY)
+                ReferenceCountUtil.release(req)
+                state.current = null
+            } else {
+                upstream.writeAndFlush(req)
+            }
+            return
+        }
         val headers = headersMap(req.headers())
         val textual = isTextual(headers)
         val body = if (textual) bodyString(req.content()) else null
@@ -184,6 +200,7 @@ class MitmHandler(
             state.current = cap
             finishCapture(cap)
             sendBlocked(ctx.channel())
+            ReferenceCountUtil.release(req)
             state.current = null
             return
         }
@@ -206,6 +223,7 @@ class MitmHandler(
                         state.current = cap.copy(blocked = true)
                         finishCapture(state.current!!)
                         sendBlocked(ctx.channel())
+                        ReferenceCountUtil.release(req)
                         state.current = null
                         return@execute
                     }
@@ -255,10 +273,12 @@ class MitmHandler(
             state.current = cap.copy(blocked = true)
             finishCapture(state.current!!)
             sendError(ctx.channel(), HttpResponseStatus.BAD_GATEWAY)
+            ReferenceCountUtil.release(req)
             state.current = null
             return
         }
         req.headers().set(HttpHeaderNames.ACCEPT_ENCODING, "identity")
+        req.headers().remove(HttpHeaderNames.EXPECT)
         if (!req.headers().contains(HttpHeaderNames.HOST)) {
             req.headers().set(HttpHeaderNames.HOST, hostHeader(host, port))
         }
@@ -307,6 +327,12 @@ class UpstreamHandler(
 ) : SimpleChannelInboundHandler<FullHttpResponse>(false) {
 
     override fun channelRead0(ctx: ChannelHandlerContext, res: FullHttpResponse) {
+        if (state.ignored) {
+            if (client.isActive) client.writeAndFlush(res.retain())
+            ReferenceCountUtil.release(res)
+            mitm.onResponseDone()
+            return
+        }
         val current = state.current
         if (current == null) {
             ReferenceCountUtil.release(res)
@@ -332,6 +358,14 @@ class UpstreamHandler(
             finishCapture(cap)
             ReferenceCountUtil.release(res)
             sendBlocked(client)
+            mitm.onResponseDone()
+            return
+        }
+
+        if (cap.method.equals("HEAD", true)) {
+            finishCapture(cap.copy(resB = null))
+            if (client.isActive) client.writeAndFlush(res.retain())
+            ReferenceCountUtil.release(res)
             mitm.onResponseDone()
             return
         }

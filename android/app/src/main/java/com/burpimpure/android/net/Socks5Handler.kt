@@ -10,6 +10,7 @@ import io.netty.channel.socket.SocketChannel
 import io.netty.channel.socket.nio.NioSocketChannel
 import io.netty.handler.codec.socksx.v5.DefaultSocks5CommandResponse
 import io.netty.handler.codec.socksx.v5.DefaultSocks5InitialResponse
+import io.netty.handler.codec.socksx.v5.Socks5AddressType
 import io.netty.handler.codec.socksx.v5.Socks5AuthMethod
 import io.netty.handler.codec.socksx.v5.Socks5CommandRequest
 import io.netty.handler.codec.socksx.v5.Socks5CommandRequestDecoder
@@ -41,7 +42,7 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
             Socks5CommandType.UDP_ASSOCIATE -> UdpRelay.associate(ctx, req)
             else -> {
                 ctx.writeAndFlush(
-                    DefaultSocks5CommandResponse(Socks5CommandStatus.COMMAND_UNSUPPORTED, req.dstAddrType()),
+                    DefaultSocks5CommandResponse(Socks5CommandStatus.COMMAND_UNSUPPORTED, Socks5AddressType.IPv4),
                 )
                 ctx.close()
             }
@@ -66,14 +67,14 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
             .addListener(ChannelFutureListener { future ->
                 if (!future.isSuccess) {
                     ctx.writeAndFlush(
-                        DefaultSocks5CommandResponse(Socks5CommandStatus.FAILURE, req.dstAddrType()),
+                        DefaultSocks5CommandResponse(Socks5CommandStatus.FAILURE, Socks5AddressType.IPv4),
                     )
                     ctx.close()
                 } else {
                     ctx.writeAndFlush(
                         DefaultSocks5CommandResponse(
                             Socks5CommandStatus.SUCCESS,
-                            req.dstAddrType(),
+                            Socks5AddressType.IPv4,
                             "0.0.0.0",
                             0,
                         ),
@@ -88,10 +89,15 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
                     }
 
                     val upstream = future.channel()
-                    if (port == 80 || port == 443) {
-                        MitmInstaller.install(client, upstream, host, port)
-                    } else {
-                        pipeline.addLast(RelayHandler(upstream))
+                    try {
+                        if (port == 80 || port == 443) {
+                            MitmInstaller.install(client, upstream, host, port)
+                        } else {
+                            pipeline.addLast(RelayHandler(upstream))
+                        }
+                    } catch (e: Exception) {
+                        client.close()
+                        upstream.close()
                     }
                 }
             })

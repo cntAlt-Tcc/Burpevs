@@ -28,8 +28,9 @@ object ProxyState {
         eval("window.__bipxOnHeld && window.__bipxOnHeld(${JSONObject.quote(Json.toJson(capture))});")
     }
 
-    fun emitHeldClear(id: String) {
-        eval("window.__bipxOnHeldClear && window.__bipxOnHeldClear(${JSONObject.quote(id)});")
+    fun emitHeldClear(id: String? = null) {
+        val arg = if (id != null) JSONObject.quote(id) else ""
+        eval("window.__bipxOnHeldClear && window.__bipxOnHeldClear($arg);")
     }
 
     fun emitHistoryReset(items: List<Capture>) {

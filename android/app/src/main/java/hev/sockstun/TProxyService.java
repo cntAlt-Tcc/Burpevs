@@ -72,9 +72,14 @@ public class TProxyService extends VpnService {
             builder.setBlocking(false);
             builder.addAddress("10.8.0.2", 32);
             builder.addRoute("0.0.0.0", 0);
-            builder.addAddress("fd00::2", 128);
-            builder.addRoute("::", 0);
+            try {
+                builder.addAddress("fd00::2", 128);
+                builder.addRoute("::", 0);
+            } catch (Throwable ignored) {
+                // IPv4-only device/ROM
+            }
             builder.addDnsServer("1.1.1.1");
+            builder.addDnsServer("8.8.8.8");
             try {
                 builder.addDisallowedApplication(getPackageName());
             } catch (PackageManager.NameNotFoundException ignored) {

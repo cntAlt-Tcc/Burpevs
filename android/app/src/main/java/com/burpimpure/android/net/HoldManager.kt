@@ -45,6 +45,16 @@ object HoldManager {
             val h = held.remove(id) ?: continue
             h.future.complete(Decision())
         }
+        ProxyState.emitHeldClear()
+    }
+
+    fun forwardPhase(phase: String) {
+        for ((id, h) in held.entries.toList()) {
+            if (h.capture.phase != phase) continue
+            if (held.remove(id) == null) continue
+            h.future.complete(Decision())
+            ProxyState.emitHeldClear(id)
+        }
     }
 
     fun resync() {

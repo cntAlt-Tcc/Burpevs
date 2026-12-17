@@ -174,6 +174,7 @@ class MainActivity : AppCompatActivity() {
         }
         WebView.setWebContentsDebuggingEnabled(true)
         webView.addJavascriptInterface(NativeBridge(this), "Android")
+        ProxyState.attach(webView)
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 ProxyState.attach(webView)

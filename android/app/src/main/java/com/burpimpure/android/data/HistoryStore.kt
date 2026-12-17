@@ -5,6 +5,7 @@ import com.burpimpure.android.util.Json
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 object HistoryStore {
     private const val MAX_STORED_BODY = 32 * 1024
@@ -12,10 +13,11 @@ object HistoryStore {
 
     private val lock = Any()
     private val items = mutableListOf<Capture>()
-    private val io = Executors.newSingleThreadExecutor()
+    private val io = Executors.newSingleThreadScheduledExecutor()
     private val listeners = CopyOnWriteArrayList<(Capture) -> Unit>()
     private var file: File? = null
     private var initialized = false
+    private var savePending = false
 
     fun init(context: Context) {
         if (initialized) return
@@ -93,8 +95,14 @@ object HistoryStore {
 
     fun flush() {
         val f = file ?: return
-        val snapshot = synchronized(lock) { Json.gson.toJson(items) }
-        writeSync(f, snapshot)
+        try {
+            io.submit {
+                val snapshot = synchronized(lock) { Json.gson.toJson(items) }
+                writeSync(f, snapshot)
+            }.get(2, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+            // best effort on shutdown
+        }
     }
 
     private fun load() {
@@ -120,8 +128,15 @@ object HistoryStore {
 
     private fun saveLocked() {
         val f = file ?: return
-        val snapshot = Json.gson.toJson(items)
-        io.execute { writeSync(f, snapshot) }
+        if (savePending) return
+        savePending = true
+        io.schedule({
+            val snapshot = synchronized(lock) {
+                savePending = false
+                Json.gson.toJson(items)
+            }
+            writeSync(f, snapshot)
+        }, 400, TimeUnit.MILLISECONDS)
     }
 
     private fun writeSync(f: File, snapshot: String) {

@@ -49,24 +49,24 @@ object Repeater {
                         dur = dur,
                     )
                     ProxyState.emitRepeaterResult(result)
-                    HistoryStore.addOrUpdate(
-                        Capture(
-                            id = id,
-                            kind = "repeater",
-                            method = upper,
-                            url = url,
-                            reqH = headers,
-                            reqB = body,
-                            resH = hdrs,
-                            resB = text,
-                            status = resp.code,
-                            stxt = resp.message.ifBlank { StatusText.of(resp.code) },
-                            ts = Instant.now().toString(),
-                            dur = dur,
-                            hasBody = body != null,
-                            hasResBody = true,
-                        ),
+                    val capture = Capture(
+                        id = id,
+                        kind = "repeater",
+                        method = upper,
+                        url = url,
+                        reqH = headers,
+                        reqB = body,
+                        resH = hdrs,
+                        resB = text,
+                        status = resp.code,
+                        stxt = resp.message.ifBlank { StatusText.of(resp.code) },
+                        ts = Instant.now().toString(),
+                        dur = dur,
+                        hasBody = body != null,
+                        hasResBody = true,
                     )
+                    HistoryStore.addOrUpdate(capture)
+                    ProxyState.emitCapture(capture)
                 }
             } catch (e: Exception) {
                 ProxyState.emitRepeaterResult(

@@ -73,6 +73,7 @@ object ConfigStore {
     fun stats(): JsonObject =
         Json.parse(get("bipx_stats"))?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject()
 
+    @Synchronized
     fun bumpStat(key: String, delta: Int = 1): JsonObject {
         val o = stats()
         val next = (o.get(key)?.takeIf { it.isJsonPrimitive }?.asInt ?: 0) + delta

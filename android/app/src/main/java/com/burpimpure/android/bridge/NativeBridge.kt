@@ -35,9 +35,16 @@ class NativeBridge(private val activity: MainActivity) {
             val raw = element.toString()
             ConfigStore.set(key, raw)
             if (key == "bipx_intercept") {
-                val on = Json.parse(raw)?.takeIf { it.isJsonObject }?.asJsonObject
-                    ?.get("on")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
-                if (!on) HoldManager.forwardAll()
+                val icp = Json.parse(raw)?.takeIf { it.isJsonObject }?.asJsonObject
+                val on = icp?.get("on")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+                if (!on) {
+                    HoldManager.forwardAll()
+                } else {
+                    val holdReq = icp?.get("holdReq")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true
+                    val holdRes = icp?.get("holdRes")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true
+                    if (!holdReq) HoldManager.forwardPhase("request")
+                    if (!holdRes) HoldManager.forwardPhase("response")
+                }
             }
         }
     }
