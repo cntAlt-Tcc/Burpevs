@@ -29,8 +29,9 @@ edita, bloqueia e reescreve requisições/respostas HTTP.
 - **Gerenciador de CA**: gera a CA local e abre o instalador do Android.
 - **Painel** completo (Send/Receive/Intercept/Config) reaproveitado da extensão
   original, dentro de um WebView.
-- **Toggle “MITM HTTPS”**: desliga o MITM de 443 e deixa o tráfego passar cru
-  (útil para apps que quebram por não confiarem em CA de usuário).
+- **Toggle “MITM HTTPS”**: vem **desligado por padrão** para a internet
+  continuar funcionando. Ligue depois de instalar a CA e só para apps que
+  confiam nela; apps com pinning quebram quando o MITM está ligado.
 
 ---
 
@@ -125,7 +126,8 @@ override, fase, GET/POST, URL, bloqueio e ignore).
      **Configurações → Segurança → Criptografia e credenciais → Instalar um
      certificado → Certificado de CA** e escolha o arquivo exportado pelo app.
 3. Toque em **Iniciar VPN** e aceite a solicitação de VPN do Android.
-4. Abra o app que você quer inspecionar. O tráfego aparece no painel.
+4. Abra o app que você quer inspecionar. HTTP aparece no painel; HTTPS só
+   aparece depois de ligar **MITM HTTPS** no Config.
 5. No painel:
    - **Send/Receive**: histórico.
    - **Intercept**: ligue a interceptação, escolha segurar envio/recepção e
@@ -153,9 +155,10 @@ app faz é o máximo possível:
   **certificados fixos** não podem ser interceptados.
 - Bancos, redes sociais e apps de pagamento quase sempre estão nessa categoria.
 
-**Para não quebrar apps que não confiam no CA**, desligue **MITM HTTPS** no
-Config. Nesse modo, 443 passa direto (sem captura/edição), e o app continua
-funcionando. HTTP (porta 80) continua capturável para todos.
+O **MITM HTTPS** vem desligado por padrão. Nesse modo, 443 passa direto (sem
+captura/edição) e os apps continuam funcionando. Depois de instalar a CA, ligue
+o toggle no Config para capturar HTTPS — mas só em apps que confiam em CA de
+usuário e não fazem pinning. HTTP (porta 80) continua capturável para todos.
 
 Isso é uma limitação do Android, não um bug do app. Root + CA de sistema +
 módulos de bypass de pinning é o único caminho para “todos os apps”.
@@ -189,6 +192,7 @@ módulos de bypass de pinning é o único caminho para “todos os apps”.
 | --- | --- | --- |
 | VPN não inicia | Permissão de VPN negada ou outra VPN ativa | Aceite a permissão; desligue outras VPNs |
 | Apps mostram erro de certificado | App não confia em CA de usuário ou faz pinning | Desligue **MITM HTTPS** ou use o app só em apps compatíveis |
+| Wi-Fi com “sem internet” | MITM ligado sem CA instalada, ou app com pinning | Desligue **MITM HTTPS**, instale a CA e religue |
 | Nada aparece no histórico | Captura pausada, tráfego em porta não suportada ou QUIC | Confira Config → pausar captura; teste HTTP; desligue QUIC |
 | CA não instala | OEM sem a tela padrão | Instale manualmente em Configurações → Segurança → CA |
 | Repeater falha | URL inválida, TLS não confiável ou rede | Teste uma URL HTTP/HTTPS pública; confira a rede |

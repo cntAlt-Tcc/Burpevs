@@ -1,5 +1,6 @@
 package com.burpimpure.android.bridge
 
+import android.os.Build
 import android.util.Log
 import android.webkit.JavascriptInterface
 import com.burpimpure.android.MainActivity
@@ -10,11 +11,13 @@ import com.burpimpure.android.data.Decision
 import com.burpimpure.android.data.HistoryStore
 import com.burpimpure.android.data.ReqEdit
 import com.burpimpure.android.net.HoldManager
+import com.burpimpure.android.net.ProxyServer
 import com.burpimpure.android.net.ProxyState
 import com.burpimpure.android.net.Repeater
 import com.burpimpure.android.util.Json
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
+import hev.sockstun.TProxyService
 
 class NativeBridge(private val activity: MainActivity) {
 
@@ -176,7 +179,28 @@ class NativeBridge(private val activity: MainActivity) {
     fun caPem(): String = CaManager.caPem()
 
     @JavascriptInterface
-    fun version(): String = "1.0.0"
+    fun version(): String = "1.0.1"
+
+    @JavascriptInterface
+    fun diagnostics(): String {
+        val settings = ConfigStore.settings()
+        val mitm = settings.get("mitmHttps")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+        val native = try {
+            TProxyService.isNativeRunning()
+        } catch (_: Throwable) {
+            false
+        }
+        return buildString {
+            appendLine("BurpImpure X 1.0.1")
+            appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            appendLine("VPN: ${if (ProxyState.vpnRunning) "ativa" else "parada"}")
+            appendLine("Proxy: ${if (ProxyServer.isRunning()) "porta ${ProxyServer.port()}" else "parado"}")
+            appendLine("tun2socks: ${if (native) "rodando" else "parado"}")
+            appendLine("CA: ${if (CaManager.isReady()) "pronta" else "não gerada"}")
+            appendLine("MITM HTTPS: ${if (mitm) "ligado" else "desligado"}")
+            appendLine("Último erro: ${ProxyState.lastError ?: "-"}")
+        }
+    }
 
     @JavascriptInterface
     fun log(message: String) {

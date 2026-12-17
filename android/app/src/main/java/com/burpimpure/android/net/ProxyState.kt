@@ -16,6 +16,13 @@ object ProxyState {
     @Volatile
     var vpnRunning: Boolean = false
 
+    @Volatile
+    var lastError: String? = null
+
+    fun recordError(message: String?) {
+        lastError = message
+    }
+
     fun attach(webView: WebView?) {
         this.webView = if (webView != null) WeakReference(webView) else null
     }

@@ -97,7 +97,7 @@ object MitmInstaller {
 
     private fun mitmHttpsEnabled(): Boolean {
         val settings = ConfigStore.settings()
-        return settings.get("mitmHttps")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: true
+        return settings.get("mitmHttps")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
     }
 
     private fun h1Alpn(): ApplicationProtocolConfig = ApplicationProtocolConfig(
