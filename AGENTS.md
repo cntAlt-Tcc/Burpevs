@@ -570,3 +570,14 @@ working. Document this prominently; it is an Android platform limit, not a bug.
   Enable it only after installing the CA; pinning apps still break.
 - **Config → Diagnóstico** shows VPN/proxy/native/CA state and
   `ProxyState.lastError`. Use it before guessing why traffic is not captured.
+
+### Manual CA fallback (v1.0.2)
+
+Some Android OEMs reject `KeyChain.createInstallIntent()` for user CAs with
+“Não é possível instalar certificados CA”. `CaManager.install()` now starts it
+with `startActivityForResult(REQUEST_INSTALL_CA)`; on `RESULT_CANCELED`,
+`MainActivity.onActivityResult` saves the PEM and opens a manual dialog.
+`CaManager.saveCaFile()` writes `burpimpure-ca.crt` through `MediaStore.Downloads`
+to **Download/burpimpure/** on API 29+, falling back to
+`getExternalFilesDir(null)/burpimpure`. Config also has
+**Certificado CA (instalação manual) → Salvar** (`Android.saveCa`).

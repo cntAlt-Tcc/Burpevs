@@ -121,10 +121,15 @@ override, fase, GET/POST, URL, bloqueio e ignore).
 ## Como instalar e usar
 
 1. Instale o APK.
-2. Abra o app e toque em **CA**. O Android abre o instalador de certificado.
-   - Em aparelhos sem essa tela, use
-     **Configurações → Segurança → Criptografia e credenciais → Instalar um
-     certificado → Certificado de CA** e escolha o arquivo exportado pelo app.
+2. Abra o app e toque em **CA**. O Android tenta abrir o instalador de
+   certificado.
+   - Se o Android recusar (“Não é possível instalar certificados CA”), o app
+     salva `burpimpure-ca.crt` em **Download/burpimpure/** e mostra o passo a
+     passo.
+   - Em Config também há **Certificado CA (instalação manual) → Salvar**.
+   - Instale manualmente em **Configurações → Segurança → Criptografia e
+     credenciais → Instalar um certificado → Certificado de CA**, escolhendo
+     `Download/burpimpure/burpimpure-ca.crt`.
 3. Toque em **Iniciar VPN** e aceite a solicitação de VPN do Android.
 4. Abra o app que você quer inspecionar. HTTP aparece no painel; HTTPS só
    aparece depois de ligar **MITM HTTPS** no Config.

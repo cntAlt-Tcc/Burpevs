@@ -1,8 +1,12 @@
 package com.burpimpure.android.ca
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.security.KeyChain
 import android.util.Base64
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -48,6 +52,7 @@ object CaManager {
     private const val CA_ALIAS = "bipx-ca"
     private const val CA_CN = "BurpImpure X CA"
     private const val PREFS = "bipx_ca"
+    const val REQUEST_INSTALL_CA = 0xCA01
 
     private val bc = BouncyCastleProvider()
     private var appContext: Context? = null
@@ -115,7 +120,39 @@ object CaManager {
         val intent = KeyChain.createInstallIntent()
         intent.putExtra(KeyChain.EXTRA_CERTIFICATE, caCertificate().encoded)
         intent.putExtra(KeyChain.EXTRA_NAME, CA_CN)
-        activity.startActivity(intent)
+        activity.startActivityForResult(intent, REQUEST_INSTALL_CA)
+    }
+
+    fun saveCaFile(context: Context): String {
+        ensure()
+        val name = "burpimpure-ca.crt"
+        val bytes = caPem().toByteArray(Charsets.UTF_8)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val resolver = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/x-x509-ca-cert")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/burpimpure")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri != null) {
+                    resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    return "Download/burpimpure/$name"
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val base = context.getExternalFilesDir(null) ?: context.filesDir
+        val dir = File(base, "burpimpure")
+        dir.mkdirs()
+        val file = File(dir, name)
+        file.writeBytes(bytes)
+        return file.absolutePath
     }
 
     fun leafContext(host: String): SslContext {

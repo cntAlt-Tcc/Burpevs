@@ -171,6 +171,26 @@
   }
   installDiagnostics();
 
+  function installCaSave() {
+    const page = shadow.querySelector('#pg-cfg');
+    if (!page) return;
+    const cfg = page.querySelector('.cfg');
+    if (!cfg) return;
+    const row = document.createElement('div');
+    row.className = 'cfg-row';
+    row.innerHTML = '<span class="grow">Certificado CA (instalação manual)</span>' +
+      '<button type="button" class="btn" id="bipx-save-ca">Salvar</button>';
+    const anchor = page.querySelector('#tog-site')?.closest('.cfg-row');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(row, anchor);
+    else cfg.appendChild(row);
+    const btn = row.querySelector('#bipx-save-ca');
+    if (btn) btn.addEventListener('click', () => {
+      try { Android.saveCa(); }
+      catch (e) { alert(String(e)); }
+    });
+  }
+  installCaSave();
+
   try { Android.sendDown(JSON.stringify({ __BIPX_RESYNC__: true })); } catch (_) {}
 
   window.addEventListener('resize', () => {

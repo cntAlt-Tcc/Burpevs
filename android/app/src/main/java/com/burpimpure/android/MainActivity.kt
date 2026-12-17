@@ -247,13 +247,61 @@ class MainActivity : AppCompatActivity() {
                     try {
                         CaManager.install(this)
                     } catch (e: Exception) {
-                        toast("Falha ao abrir instalador: ${e.message}")
+                        try {
+                            showManualCaDialog(CaManager.saveCaFile(this), e.message)
+                        } catch (saveError: Exception) {
+                            toast("Falha ao abrir instalador e salvar CA: ${saveError.message}")
+                        }
                     }
                 }
             } catch (e: Exception) {
-                toast("Falha ao gerar CA: ${e.message}")
+                runOnUiThread { toast("Falha ao gerar CA: ${e.message}") }
             }
         }, "bipx-ca-install").start()
+    }
+
+    fun saveCa() {
+        Thread({
+            try {
+                val path = CaManager.saveCaFile(this)
+                runOnUiThread {
+                    copyToClipboard(path)
+                    toast("CA salva em $path")
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Falha ao salvar CA: ${e.message}") }
+            }
+        }, "bipx-ca-save").start()
+    }
+
+    private fun showManualCaDialog(path: String, error: String?) {
+        val message = buildString {
+            if (!error.isNullOrBlank()) {
+                appendLine("O instalador automático falhou: $error")
+                appendLine()
+            }
+            appendLine("O certificado foi salvo em:")
+            appendLine(path)
+            appendLine()
+            appendLine("Instale manualmente:")
+            appendLine("1. Abra Configurações → Segurança → Criptografia e credenciais.")
+            appendLine("2. Toque em Instalar certificado → Certificado CA.")
+            appendLine("3. Escolha o arquivo burpimpure-ca.crt (pasta burpimpure em Downloads).")
+            appendLine("4. Confirme o aviso do Android.")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Instalar CA manualmente")
+            .setMessage(message)
+            .setPositiveButton("Abrir Configurações") { _, _ ->
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+                } catch (_: Exception) {
+                    toast("Abra Configurações → Segurança manualmente")
+                }
+            }
+            .setNeutralButton("Copiar caminho") { _, _ -> copyToClipboard(path) }
+            .setNegativeButton("OK", null)
+            .show()
     }
 
     fun setBadge(count: Int) {
@@ -318,6 +366,13 @@ class MainActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_VPN && resultCode == Activity.RESULT_OK) {
             startVpnService()
+        }
+        if (requestCode == CaManager.REQUEST_INSTALL_CA && resultCode != Activity.RESULT_OK) {
+            try {
+                showManualCaDialog(CaManager.saveCaFile(this), null)
+            } catch (e: Exception) {
+                toast("Falha ao salvar CA: ${e.message}")
+            }
         }
     }
 
