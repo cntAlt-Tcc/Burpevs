@@ -380,6 +380,7 @@
         <div class="fgroup"><div class="flabel">Body</div><textarea class="ftextarea tall" id="ie-body" spellcheck="false"></textarea></div>
       </div>
       <div id="ie-res" class="hidden">
+        <div class="fgroup"><div class="flabel">Status code (vazio = manter)</div><input class="finput" id="ie-rstatus" type="number" min="100" max="599" autocomplete="off"></div>
         <div class="fgroup"><div class="flabel">Response body (edite antes de soltar)</div><textarea class="ftextarea tall" id="ie-rbody" spellcheck="false"></textarea></div>
       </div>
     </div>
@@ -826,7 +827,7 @@
     if (title) title.textContent = String(r.method || '') + ' ' + String(r.url || '');
     const body = q('#det-body');
     if (body) { clear(body); body.appendChild(el('div', 'empty', 'Carregando…')); }
-    if (r.reqB === undefined && r.resB === undefined && r.resH === undefined) {
+    if (r.reqB == null && r.resB == null) {
       const full = await getHistoryItem(r.id);
       if (full) {
         Object.assign(r, full);
@@ -974,6 +975,7 @@
       q('#ie-headers').value = JSON.stringify(h.reqH || {}, null, 2);
       q('#ie-body').value = h.reqB == null ? '' : String(h.reqB);
     } else {
+      q('#ie-rstatus').value = h.overrideStatus != null ? String(h.overrideStatus) : (h.status != null ? String(h.status) : '');
       q('#ie-rbody').value = h.resB == null ? '' : String(h.resB);
     }
     showOverlay('icp');
@@ -991,17 +993,23 @@
       let headers;
       try { headers = JSON.parse(q('#ie-headers').value || '{}'); }
       catch (_) { toast('Headers: JSON inválido', 'err'); return; }
-      decide(h, {
-        drop: false,
-        req: {
-          method: String(q('#ie-method').value || 'GET').toUpperCase(),
-          url: q('#ie-url').value,
-          headers,
-          body: q('#ie-body').value,
-        },
-      });
+      const req = {
+        method: String(q('#ie-method').value || 'GET').toUpperCase(),
+        url: q('#ie-url').value,
+        headers,
+      };
+      const original = h.reqB == null ? '' : String(h.reqB);
+      const body = q('#ie-body').value;
+      if (body !== original) req.body = body;
+      decide(h, { drop: false, req });
     } else {
-      decide(h, { drop: false, resBody: q('#ie-rbody').value });
+      const dec = { drop: false };
+      const original = h.resB == null ? '' : String(h.resB);
+      const body = q('#ie-rbody').value;
+      if (body !== original) dec.resBody = body;
+      const st = parseInt(q('#ie-rstatus').value, 10);
+      if (Number.isFinite(st) && st >= 100 && st <= 599 && st !== h.status) dec.resStatus = st;
+      decide(h, dec);
     }
   }
 
@@ -1758,9 +1766,10 @@
     updateBadge();
   };
 
-  P.onHeldClear = function () {
+  P.onHeldClear = function (id) {
     if (!S.mounted) return;
-    S.held = [];
+    if (id) S.held = S.held.filter(h => h.id !== id);
+    else S.held = [];
     renderHeld();
     updateBadge();
   };

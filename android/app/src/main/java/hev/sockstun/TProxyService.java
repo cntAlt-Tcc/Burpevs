@@ -1,0 +1,191 @@
+package hev.sockstun;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.net.VpnService;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+
+import androidx.core.app.NotificationCompat;
+
+import com.burpimpure.android.MainActivity;
+import com.burpimpure.android.R;
+import com.burpimpure.android.ca.CaManager;
+import com.burpimpure.android.data.ConfigStore;
+import com.burpimpure.android.data.HistoryStore;
+import com.burpimpure.android.net.ProxyServer;
+import com.burpimpure.android.net.ProxyState;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+public class TProxyService extends VpnService {
+    public static final String ACTION_START = "com.burpimpure.android.START";
+    public static final String ACTION_STOP = "com.burpimpure.android.STOP";
+    private static final String CHANNEL = "bipx_vpn";
+
+    private static native boolean TProxyStartService(String configPath, int fd);
+
+    private static native boolean TProxyStopService();
+
+    private static native boolean TProxyIsRunning();
+
+    private static native long[] TProxyGetStats();
+
+    static {
+        System.loadLibrary("hev-socks5-tunnel");
+    }
+
+    private ParcelFileDescriptor tunFd = null;
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        ConfigStore.INSTANCE.init(this);
+        HistoryStore.INSTANCE.init(this);
+        CaManager.INSTANCE.init(this);
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            stopVpn();
+            return START_NOT_STICKY;
+        }
+        startVpn();
+        return START_STICKY;
+    }
+
+    private void startVpn() {
+        if (tunFd != null) return;
+
+        try {
+            Builder builder = new Builder();
+            builder.setSession("BurpImpure X");
+            builder.setMtu(1500);
+            builder.setBlocking(false);
+            builder.addAddress("10.8.0.2", 32);
+            builder.addRoute("0.0.0.0", 0);
+            try {
+                builder.addAddress("fd00::2", 128);
+                builder.addRoute("::", 0);
+            } catch (Throwable ignored) {
+                // IPv4-only device/ROM
+            }
+            builder.addDnsServer("1.1.1.1");
+            builder.addDnsServer("8.8.8.8");
+            try {
+                builder.addDisallowedApplication(getPackageName());
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+
+            tunFd = builder.establish();
+            if (tunFd == null) {
+                stopSelf();
+                return;
+            }
+
+            showNotification();
+            ProxyServer.INSTANCE.start(this, 1080);
+            if (!ProxyServer.INSTANCE.isRunning()) {
+                stopVpn();
+                return;
+            }
+
+            File config = new File(getCacheDir(), "tproxy.conf");
+            String conf = "tunnel:\n" +
+                    "  mtu: 1500\n" +
+                    "  icmp: 'reply'\n" +
+                    "socks5:\n" +
+                    "  port: 1080\n" +
+                    "  address: '127.0.0.1'\n" +
+                    "  udp: 'udp'\n" +
+                    "misc:\n" +
+                    "  task-stack-size: 8192\n" +
+                    "  log-level: warn\n";
+            try (FileOutputStream out = new FileOutputStream(config, false)) {
+                out.write(conf.getBytes());
+            }
+
+            if (!TProxyStartService(config.getAbsolutePath(), tunFd.getFd())) {
+                stopVpn();
+                return;
+            }
+            ProxyState.INSTANCE.setVpnRunning(true);
+        } catch (Throwable t) {
+            stopVpn();
+        }
+    }
+
+    private void stopVpn() {
+        try {
+            TProxyStopService();
+        } catch (Throwable ignored) {
+        }
+        ProxyServer.INSTANCE.stop();
+        HistoryStore.INSTANCE.flush();
+        ProxyState.INSTANCE.setVpnRunning(false);
+        if (tunFd != null) {
+            try {
+                tunFd.close();
+            } catch (Throwable ignored) {
+            }
+            tunFd = null;
+        }
+        stopForeground(true);
+        stopSelf();
+    }
+
+    @Override
+    public void onRevoke() {
+        stopVpn();
+        super.onRevoke();
+    }
+
+    @Override
+    public void onDestroy() {
+        stopVpn();
+        super.onDestroy();
+    }
+
+    private void showNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL,
+                    getString(R.string.notification_channel),
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            manager.createNotificationChannel(channel);
+        }
+
+        Intent open = new Intent(this, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pending = PendingIntent.getActivity(
+                this,
+                0,
+                open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+        );
+
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL)
+                .setContentTitle(getString(R.string.notification_title))
+                .setContentText(getString(R.string.notification_text))
+                .setSmallIcon(R.drawable.ic_stat_shield)
+                .setOngoing(true)
+                .setContentIntent(pending)
+                .build();
+
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(1, notification);
+        }
+    }
+}

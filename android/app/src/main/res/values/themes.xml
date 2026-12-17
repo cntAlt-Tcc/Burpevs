@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BurpImpureX" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/bip_accent</item>
+        <item name="colorPrimaryVariant">@color/bip_accent</item>
+        <item name="colorOnPrimary">#111318</item>
+        <item name="android:windowBackground">@color/bip_bg</item>
+        <item name="android:statusBarColor">@color/bip_bg</item>
+        <item name="android:navigationBarColor">@color/bip_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

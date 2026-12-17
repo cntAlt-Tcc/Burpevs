@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BurpImpure X</string>
+    <string name="notification_channel">VPN / Interceptor</string>
+    <string name="notification_title">BurpImpure X ativo</string>
+    <string name="notification_text">Interceptando tráfego. Toque para abrir.</string>
+    <string name="vpn_on">VPN ativa</string>
+    <string name="vpn_off">VPN parada</string>
+    <string name="install_ca">Instalar CA</string>
+    <string name="start_vpn">Iniciar VPN</string>
+    <string name="stop_vpn">Parar VPN</string>
+    <string name="ca_help">Instale a CA para descriptografar HTTPS. Apps que usam pinning ou trust store próprio não serão interceptados.</string>
+</resources>
