@@ -151,6 +151,8 @@
   }
   installMitmToggle();
 
+  try { Android.sendDown(JSON.stringify({ __BIPX_RESYNC__: true })); } catch (_) {}
+
   window.addEventListener('resize', () => {
     try {
       BIPX.Panel.onFrame({

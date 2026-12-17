@@ -826,7 +826,7 @@
     if (title) title.textContent = String(r.method || '') + ' ' + String(r.url || '');
     const body = q('#det-body');
     if (body) { clear(body); body.appendChild(el('div', 'empty', 'Carregando…')); }
-    if (r.reqB === undefined && r.resB === undefined && r.resH === undefined) {
+    if (r.reqB == null && r.resB == null) {
       const full = await getHistoryItem(r.id);
       if (full) {
         Object.assign(r, full);
