@@ -45,9 +45,9 @@ edita, bloqueia e reescreve requisições/respostas HTTP.
 │  ConfigStore / HistoryStore / RuleEngine / CaManager            │
 │                                                                  │
 │  TProxyService (VpnService, foreground)                         │
-│    ├── VpnService.Builder  (10.8.0.2/32, fd00::2/128, DNS 1.1.1.1)
+│    ├── VpnService.Builder  (IPv4 10.8.0.2/32, DNS da rede ativa)
 │    ├── libhev-socks5-tunnel.so  (tun2socks)                     │
-│    └── Netty SOCKS5 em 127.0.0.1:1080                           │
+│    └── Netty SOCKS5 em 127.0.0.1 (porta efêmera)                │
 │          ├── CONNECT 80/443 → MITM (CA local + Netty)           │
 │          ├── CONNECT outros → relay TCP cru                     │
 │          └── UDP ASSOCIATE → relay UDP (DNS)                    │
