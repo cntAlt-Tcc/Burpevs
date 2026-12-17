@@ -10,6 +10,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Handler;
@@ -109,6 +111,7 @@ public class TProxyService extends VpnService {
             // native tunnel or the underlying network has no working IPv6 path.
             LinkProperties lp = linkProperties();
             addDnsServers(builder, lp);
+            Network upstream = underlyingNetwork();
             try {
                 builder.addDisallowedApplication(getPackageName());
             } catch (PackageManager.NameNotFoundException e) {
@@ -123,7 +126,7 @@ public class TProxyService extends VpnService {
             }
 
             showNotification();
-            int proxyPort = ProxyServer.INSTANCE.start(this, 0);
+            int proxyPort = ProxyServer.INSTANCE.start(this, 0, upstream);
             if (!ProxyServer.INSTANCE.isRunning() || proxyPort <= 0) {
                 ProxyState.INSTANCE.recordError("Proxy local não conseguiu abrir uma porta");
                 stopVpn();
@@ -131,6 +134,8 @@ public class TProxyService extends VpnService {
             }
 
             File config = new File(getCacheDir(), "tproxy.conf");
+            File nativeLog = new File(getCacheDir(), "tproxy.log");
+            nativeLog.delete();
             String conf = "tunnel:\n" +
                     "  mtu: 1500\n" +
                     "  icmp: 'reply'\n" +
@@ -140,7 +145,7 @@ public class TProxyService extends VpnService {
                     "  udp: 'udp'\n" +
                     "misc:\n" +
                     "  task-stack-size: 81920\n" +
-                    "  log-file: stderr\n" +
+                    "  log-file: '" + nativeLog.getAbsolutePath() + "'\n" +
                     "  log-level: info\n";
             try (FileOutputStream out = new FileOutputStream(config, false)) {
                 out.write(conf.getBytes());
@@ -195,6 +200,31 @@ public class TProxyService extends VpnService {
     public void onDestroy() {
         stopVpn();
         super.onDestroy();
+    }
+
+    private Network underlyingNetwork() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return null;
+            Network active = cm.getActiveNetwork();
+            NetworkCapabilities activeCaps = active != null ? cm.getNetworkCapabilities(active) : null;
+            if (active != null && activeCaps != null
+                    && activeCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && !activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                return active;
+            }
+            for (Network network : cm.getAllNetworks()) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                if (caps == null) continue;
+                if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    return network;
+                }
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private LinkProperties linkProperties() {

@@ -1,6 +1,7 @@
 package com.burpimpure.android.net
 
 import android.content.Context
+import android.net.Network
 import android.util.Log
 import com.burpimpure.android.ca.CaManager
 import io.netty.bootstrap.ServerBootstrap
@@ -25,6 +26,9 @@ object ProxyServer {
 
     @Volatile
     private var boundPort: Int = 0
+
+    @Volatile
+    private var upstreamNetwork: Network? = null
 
     fun isRunning(): Boolean = running
 
@@ -56,8 +60,9 @@ object ProxyServer {
         }
     }
 
-    fun start(context: Context, port: Int = 0): Int {
+    fun start(context: Context, port: Int = 0, network: Network? = null): Int {
         if (running) return boundPort
+        upstreamNetwork = network
 
         Thread({
             try {
@@ -92,8 +97,31 @@ object ProxyServer {
         return boundPort
     }
 
+    fun bindUpstream(socket: java.net.Socket): Boolean {
+        val network = upstreamNetwork ?: return false
+        return try {
+            network.bindSocket(socket)
+            true
+        } catch (e: Exception) {
+            Log.w("BIPX", "bind socket to underlying network failed", e)
+            false
+        }
+    }
+
+    fun bindUpstream(socket: java.net.DatagramSocket): Boolean {
+        val network = upstreamNetwork ?: return false
+        return try {
+            network.bindSocket(socket)
+            true
+        } catch (e: Exception) {
+            Log.w("BIPX", "bind datagram to underlying network failed", e)
+            false
+        }
+    }
+
     fun stop() {
         running = false
+        upstreamNetwork = null
         boundPort = 0
         try {
             server?.close()?.sync()

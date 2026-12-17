@@ -184,7 +184,7 @@ class NativeBridge(private val activity: MainActivity) {
     fun caPem(): String = CaManager.caPem()
 
     @JavascriptInterface
-    fun version(): String = "1.0.3"
+    fun version(): String = "1.0.4"
 
     @JavascriptInterface
     fun diagnostics(): String {
@@ -196,7 +196,7 @@ class NativeBridge(private val activity: MainActivity) {
             false
         }
         return buildString {
-            appendLine("BurpImpure X 1.0.3")
+            appendLine("BurpImpure X 1.0.4")
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("VPN: ${if (ProxyState.vpnRunning) "ativa" else "parada"}")
             appendLine("Proxy: ${if (ProxyServer.isRunning()) "porta ${ProxyServer.port()} (${ProxyServer.selfTest()})" else "parado"}")
@@ -204,6 +204,13 @@ class NativeBridge(private val activity: MainActivity) {
             appendLine("CA: ${if (CaManager.isReady()) "pronta" else "não gerada"}")
             appendLine("MITM HTTPS: ${if (mitm) "ligado" else "desligado"}")
             appendLine("Último erro: ${ProxyState.lastError ?: "-"}")
+            val log = java.io.File(activity.cacheDir, "tproxy.log")
+            if (log.exists()) {
+                appendLine("Log nativo (últimas linhas):")
+                log.readLines().takeLast(15).forEach { appendLine(it) }
+            } else {
+                appendLine("Log nativo: ausente")
+            }
         }
     }
 

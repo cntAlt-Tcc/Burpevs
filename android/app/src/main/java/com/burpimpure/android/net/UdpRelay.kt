@@ -38,6 +38,7 @@ object UdpRelay {
 
         val closed = AtomicBoolean(false)
         val upstreamSocket = DatagramSocket()
+        ProxyServer.bindUpstream(upstreamSocket)
         val clientAddress = AtomicReference<InetSocketAddress?>()
         upstreamSocket.soTimeout = 1000
 

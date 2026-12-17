@@ -3,6 +3,7 @@ package com.burpimpure.android.net
 import android.util.Log
 
 import io.netty.bootstrap.Bootstrap
+import io.netty.channel.ChannelFactory
 import io.netty.channel.ChannelFutureListener
 import io.netty.channel.ChannelHandlerContext
 import io.netty.channel.ChannelInitializer
@@ -10,6 +11,7 @@ import io.netty.channel.ChannelOption
 import io.netty.channel.SimpleChannelInboundHandler
 import io.netty.channel.socket.SocketChannel
 import io.netty.channel.socket.nio.NioSocketChannel
+import java.nio.channels.SocketChannel as NioSocket
 import io.netty.handler.codec.socksx.v5.DefaultSocks5CommandResponse
 import io.netty.handler.codec.socksx.v5.DefaultSocks5InitialResponse
 import io.netty.handler.codec.socksx.v5.Socks5AddressType
@@ -64,7 +66,13 @@ class Socks5CommandHandler : SimpleChannelInboundHandler<Socks5CommandRequest>()
 
         Bootstrap()
             .group(client.eventLoop())
-            .channel(NioSocketChannel::class.java)
+            .channelFactory(object : ChannelFactory<NioSocketChannel> {
+                override fun newChannel(): NioSocketChannel {
+                    val socket = NioSocket.open()
+                    ProxyServer.bindUpstream(socket.socket())
+                    return NioSocketChannel(socket)
+                }
+            })
             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 15000)
             .handler(object : ChannelInitializer<SocketChannel>() {
                 override fun initChannel(ch: SocketChannel) {
