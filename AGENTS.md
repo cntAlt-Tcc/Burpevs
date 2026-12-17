@@ -570,3 +570,38 @@ working. Document this prominently; it is an Android platform limit, not a bug.
   Enable it only after installing the CA; pinning apps still break.
 - **Config → Diagnóstico** shows VPN/proxy/native/CA state and
   `ProxyState.lastError`. Use it before guessing why traffic is not captured.
+
+### Manual CA fallback (v1.0.2)
+
+Some Android OEMs reject `KeyChain.createInstallIntent()` for user CAs with
+“Não é possível instalar certificados CA”. `CaManager.install()` now starts it
+with `startActivityForResult(REQUEST_INSTALL_CA)`; on `RESULT_CANCELED`,
+`MainActivity.onActivityResult` saves the PEM and opens a manual dialog.
+`CaManager.saveCaFile()` writes `burpimpure-ca.crt` through `MediaStore.Downloads`
+to **Download/burpimpure/** on API 29+, falling back to
+`getExternalFilesDir(null)/burpimpure`. Config also has
+**Certificado CA (instalação manual) → Salvar** (`Android.saveCa`).
+
+### VPN blackhole / SOCKS5 handshake (v1.0.3)
+
+The reported “VPN connects but every app loses internet” was **not** the native
+tunnel: the local Netty proxy added `Socks5InitialRequestDecoder` and
+`Socks5CommandRequestDecoder` but **no outbound encoder**, so
+`DefaultSocks5InitialResponse`/`DefaultSocks5CommandResponse` were never
+written. The native tun2socks client waited forever for the SOCKS5 greeting.
+Fix: add `Socks5ServerEncoder.DEFAULT` (it is `@Sharable`) to the server
+pipeline before the decoders. `Socks5RelayTest` now covers TCP CONNECT, UDP
+ASSOCIATE, and a pipelined initial+command segment against real loopback echo
+servers.
+
+Also in 1.0.3:
+
+- `Socks5InitialHandler` adds the command decoder **before** removing the
+  initial decoder, so pipelined bytes are forwarded instead of dropped.
+- `UdpRelay` uses separate outbound/inbound threads (no blocking
+  request→response lockstep), so concurrent DNS/QUIC datagrams work.
+- `TProxyService` is **IPv4-only** (no IPv6 address/route) to avoid blackholing
+  apps on IPv4-only networks, uses the **active network's DNS** (IPv4 first,
+  fallback 1.1.1.1/8.8.8.8), and runs a 2s watchdog that stops the VPN if
+  tun2socks or the proxy dies.
+- Diagnostics now includes `Proxy … (SOCKS5 ok)` via `ProxyServer.selfTest()`.

@@ -24,12 +24,16 @@ import io.netty.handler.codec.socksx.v5.Socks5InitialRequestDecoder
 class Socks5InitialHandler : SimpleChannelInboundHandler<Socks5InitialRequest>() {
     override fun channelRead0(ctx: ChannelHandlerContext, msg: Socks5InitialRequest) {
         ctx.writeAndFlush(DefaultSocks5InitialResponse(Socks5AuthMethod.NO_AUTH))
-        if (ctx.pipeline().get(Socks5InitialRequestDecoder::class.java) != null) {
-            ctx.pipeline().remove(Socks5InitialRequestDecoder::class.java)
+        val pipeline = ctx.pipeline()
+        // Add the command decoder before removing the initial decoder: if the
+        // client pipelined the command in the same TCP segment, the initial
+        // decoder forwards its remaining bytes to the next handler on removal.
+        pipeline.addLast(Socks5CommandRequestDecoder())
+        pipeline.addLast(Socks5CommandHandler())
+        pipeline.remove(this)
+        if (pipeline.get(Socks5InitialRequestDecoder::class.java) != null) {
+            pipeline.remove(Socks5InitialRequestDecoder::class.java)
         }
-        ctx.pipeline().remove(this)
-        ctx.pipeline().addLast(Socks5CommandRequestDecoder())
-        ctx.pipeline().addLast(Socks5CommandHandler())
     }
 
     override fun exceptionCaught(ctx: ChannelHandlerContext, cause: Throwable) {

@@ -8,8 +8,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
 import android.net.VpnService;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
@@ -25,6 +29,8 @@ import com.burpimpure.android.net.ProxyState;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 
 public class TProxyService extends VpnService {
     public static final String ACTION_START = "com.burpimpure.android.START";
@@ -52,6 +58,24 @@ public class TProxyService extends VpnService {
     }
 
     private ParcelFileDescriptor tunFd = null;
+    private final Handler watchdogHandler = new Handler(Looper.getMainLooper());
+    private final Runnable watchdog = new Runnable() {
+        @Override
+        public void run() {
+            if (tunFd == null) return;
+            if (!isNativeRunning()) {
+                ProxyState.INSTANCE.recordError("tun2socks parou; VPN encerrada");
+                stopVpn();
+                return;
+            }
+            if (!ProxyServer.INSTANCE.isRunning()) {
+                ProxyState.INSTANCE.recordError("proxy local parou; VPN encerrada");
+                stopVpn();
+                return;
+            }
+            watchdogHandler.postDelayed(this, 2000);
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -81,17 +105,14 @@ public class TProxyService extends VpnService {
             builder.setBlocking(false);
             builder.addAddress("10.8.0.2", 32);
             builder.addRoute("0.0.0.0", 0);
-            try {
-                builder.addAddress("fd00::2", 128);
-                builder.addRoute("::", 0);
-            } catch (Throwable ignored) {
-                // IPv4-only device/ROM
-            }
-            builder.addDnsServer("1.1.1.1");
-            builder.addDnsServer("8.8.8.8");
+            // IPv4-only VPN: an IPv6 default route can blackhole apps when the
+            // native tunnel or the underlying network has no working IPv6 path.
+            LinkProperties lp = linkProperties();
+            addDnsServers(builder, lp);
             try {
                 builder.addDisallowedApplication(getPackageName());
-            } catch (PackageManager.NameNotFoundException ignored) {
+            } catch (PackageManager.NameNotFoundException e) {
+                ProxyState.INSTANCE.recordError("Não foi possível excluir o app da VPN: " + e.getMessage());
             }
 
             tunFd = builder.establish();
@@ -134,6 +155,8 @@ public class TProxyService extends VpnService {
             }
             ProxyState.INSTANCE.recordError(null);
             ProxyState.INSTANCE.setVpnRunning(true);
+            watchdogHandler.removeCallbacks(watchdog);
+            watchdogHandler.postDelayed(watchdog, 2000);
         } catch (Throwable t) {
             Log.e("BIPX", "startVpn failed", t);
             ProxyState.INSTANCE.recordError(t.getClass().getSimpleName() + ": " + t.getMessage());
@@ -142,6 +165,7 @@ public class TProxyService extends VpnService {
     }
 
     private void stopVpn() {
+        watchdogHandler.removeCallbacks(watchdog);
         try {
             TProxyStopService();
         } catch (Throwable ignored) {
@@ -171,6 +195,45 @@ public class TProxyService extends VpnService {
     public void onDestroy() {
         stopVpn();
         super.onDestroy();
+    }
+
+    private LinkProperties linkProperties() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null || cm.getActiveNetwork() == null) return null;
+            return cm.getLinkProperties(cm.getActiveNetwork());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void addDnsServers(Builder builder, LinkProperties lp) {
+        java.util.List<InetAddress> dns = lp != null ? lp.getDnsServers() : null;
+        java.util.List<InetAddress> ipv4 = new java.util.ArrayList<>();
+        if (dns != null) {
+            for (InetAddress address : dns) {
+                if (address instanceof Inet4Address) ipv4.add(address);
+            }
+        }
+        if (!ipv4.isEmpty()) {
+            for (int i = 0; i < Math.min(2, ipv4.size()); i++) {
+                builder.addDnsServer(ipv4.get(i));
+            }
+            return;
+        }
+        // The VPN is IPv4-only, so prefer IPv4 resolvers. If the underlying
+        // network only advertises IPv6 DNS, those queries bypass the tunnel.
+        if (dns != null) {
+            int added = 0;
+            for (InetAddress address : dns) {
+                if (added >= 2) break;
+                builder.addDnsServer(address);
+                added++;
+            }
+            if (added > 0) return;
+        }
+        builder.addDnsServer("1.1.1.1");
+        builder.addDnsServer("8.8.8.8");
     }
 
     private void showNotification() {

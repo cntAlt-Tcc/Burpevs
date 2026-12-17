@@ -12,6 +12,7 @@ import io.netty.channel.nio.NioEventLoopGroup
 import io.netty.channel.socket.SocketChannel
 import io.netty.channel.socket.nio.NioServerSocketChannel
 import io.netty.handler.codec.socksx.v5.Socks5InitialRequestDecoder
+import io.netty.handler.codec.socksx.v5.Socks5ServerEncoder
 
 object ProxyServer {
     private var boss: EventLoopGroup? = null
@@ -28,6 +29,32 @@ object ProxyServer {
     fun isRunning(): Boolean = running
 
     fun port(): Int = boundPort
+
+    fun selfTest(timeoutMs: Int = 1500): String {
+        if (!running || boundPort <= 0) return "parado"
+        return try {
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress("127.0.0.1", boundPort), timeoutMs)
+                socket.soTimeout = timeoutMs
+                socket.getOutputStream().apply {
+                    write(byteArrayOf(5, 1, 0))
+                    flush()
+                }
+                val input = socket.getInputStream()
+                val reply = ByteArray(2)
+                var read = 0
+                while (read < reply.size) {
+                    val n = input.read(reply, read, reply.size - read)
+                    if (n < 0) break
+                    read += n
+                }
+                if (read == 2 && reply[0].toInt() == 5 && reply[1].toInt() == 0) "SOCKS5 ok"
+                else "SOCKS5 sem resposta"
+            }
+        } catch (e: Exception) {
+            "SOCKS5 erro: ${e.message}"
+        }
+    }
 
     fun start(context: Context, port: Int = 0): Int {
         if (running) return boundPort
@@ -49,6 +76,7 @@ object ProxyServer {
                 .option(ChannelOption.SO_REUSEADDR, true)
                 .childHandler(object : ChannelInitializer<SocketChannel>() {
                     override fun initChannel(ch: SocketChannel) {
+                        ch.pipeline().addLast(Socks5ServerEncoder.DEFAULT)
                         ch.pipeline().addLast(Socks5InitialRequestDecoder())
                         ch.pipeline().addLast(Socks5InitialHandler())
                     }
