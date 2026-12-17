@@ -185,6 +185,10 @@ módulos de bypass de pinning é o único caminho para “todos os apps”.
   exigem h2; nesses casos a conexão pode falhar.
 - **DNS**: UDP 53 é encaminhado; DoH/DoT (443) depende do MITM/confiança.
 - **Um VPN por vez**: o Android só permite uma VPN ativa.
+- **IPv4-only**: a VPN captura IPv4; o IPv6 passa pela rede normal. Isso evita
+  apps ficarem sem internet quando a operadora não tem IPv6 funcional.
+- **DNS**: a VPN usa os DNS da rede ativa; se não houver, cai para 1.1.1.1 e
+  8.8.8.8.
 - **Repeater** usa a rede normal do app (excluído da VPN); não passa pelo
   histórico de interceptação.
 - **Sem root** e sem distribuição: é um app pessoal, assinado com debug key.
@@ -196,6 +200,8 @@ módulos de bypass de pinning é o único caminho para “todos os apps”.
 | Sintoma | Causa provável | O que fazer |
 | --- | --- | --- |
 | VPN não inicia | Permissão de VPN negada ou outra VPN ativa | Aceite a permissão; desligue outras VPNs |
+| VPN liga mas tudo fica sem internet | O proxy SOCKS5 não respondia ao handshake do tun2socks (corrigido na 1.0.3 com `Socks5ServerEncoder`) | Atualize para a 1.0.3; em Config → Diagnóstico, “Proxy … SOCKS5 ok” confirma |
+| VPN liga e só IPv6 funciona/não funciona | A VPN agora é **IPv4-only** para não buraco-negro o IPv6 | Use a 1.0.3; IPv6 passa fora da VPN |
 | Apps mostram erro de certificado | App não confia em CA de usuário ou faz pinning | Desligue **MITM HTTPS** ou use o app só em apps compatíveis |
 | Wi-Fi com “sem internet” | MITM ligado sem CA instalada, ou app com pinning | Desligue **MITM HTTPS**, instale a CA e religue |
 | Nada aparece no histórico | Captura pausada, tráfego em porta não suportada ou QUIC | Confira Config → pausar captura; teste HTTP; desligue QUIC |
@@ -211,7 +217,7 @@ módulos de bypass de pinning é o único caminho para “todos os apps”.
 - A chave privada da CA fica em `files/bipx-ca.p12`, na área privada do app, com
   senha aleatória em `EncryptedSharedPreferences` (fallback para prefs privadas
   se o keystore falhar).
-- O proxy escuta **somente em 127.0.0.1:1080**.
+- O proxy escuta **somente em 127.0.0.1**, em porta efêmera escolhida em tempo de execução.
 - O app se exclui da VPN para evitar loop.
 - O CA permite personificar qualquer site para apps que confiem nele. Use só
   em aparelho pessoal; remova o CA quando terminar.

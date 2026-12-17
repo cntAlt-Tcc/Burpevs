@@ -184,7 +184,7 @@ class NativeBridge(private val activity: MainActivity) {
     fun caPem(): String = CaManager.caPem()
 
     @JavascriptInterface
-    fun version(): String = "1.0.2"
+    fun version(): String = "1.0.3"
 
     @JavascriptInterface
     fun diagnostics(): String {
@@ -196,10 +196,10 @@ class NativeBridge(private val activity: MainActivity) {
             false
         }
         return buildString {
-            appendLine("BurpImpure X 1.0.2")
+            appendLine("BurpImpure X 1.0.3")
             appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("VPN: ${if (ProxyState.vpnRunning) "ativa" else "parada"}")
-            appendLine("Proxy: ${if (ProxyServer.isRunning()) "porta ${ProxyServer.port()}" else "parado"}")
+            appendLine("Proxy: ${if (ProxyServer.isRunning()) "porta ${ProxyServer.port()} (${ProxyServer.selfTest()})" else "parado"}")
             appendLine("tun2socks: ${if (native) "rodando" else "parado"}")
             appendLine("CA: ${if (CaManager.isReady()) "pronta" else "não gerada"}")
             appendLine("MITM HTTPS: ${if (mitm) "ligado" else "desligado"}")

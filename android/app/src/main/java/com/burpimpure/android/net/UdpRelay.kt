@@ -12,6 +12,7 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 object UdpRelay {
     fun associate(ctx: ChannelHandlerContext, req: Socks5CommandRequest) {
@@ -37,34 +38,44 @@ object UdpRelay {
 
         val closed = AtomicBoolean(false)
         val upstreamSocket = DatagramSocket()
-        val thread = Thread({
+        val clientAddress = AtomicReference<InetSocketAddress?>()
+        upstreamSocket.soTimeout = 1000
+
+        val outbound = Thread({
             val buf = ByteArray(65535)
-            val rbuf = ByteArray(65535)
-            upstreamSocket.soTimeout = 5000
             while (!closed.get()) {
                 try {
                     val packet = DatagramPacket(buf, buf.size)
                     clientSocket.receive(packet)
                     val parsed = parse(packet.data, packet.length) ?: continue
+                    clientAddress.set(packet.socketAddress as? InetSocketAddress)
                     upstreamSocket.send(
                         DatagramPacket(parsed.data, parsed.data.size, parsed.address, parsed.port),
                     )
-                    val response = DatagramPacket(rbuf, rbuf.size)
-                    try {
-                        upstreamSocket.receive(response)
-                    } catch (_: SocketTimeoutException) {
-                        continue
-                    }
-                    val out = build(response.address, response.port, response.data, response.length)
-                    clientSocket.send(DatagramPacket(out, out.size, packet.socketAddress))
                 } catch (_: Exception) {
-                    if (!closed.get()) {
-                        // keep the relay alive for the next datagram
-                    }
+                    // keep the relay alive for the next datagram
                 }
             }
-        }, "bipx-udp-relay").apply { isDaemon = true }
-        thread.start()
+        }, "bipx-udp-out").apply { isDaemon = true }
+        outbound.start()
+
+        val inbound = Thread({
+            val rbuf = ByteArray(65535)
+            while (!closed.get()) {
+                try {
+                    val response = DatagramPacket(rbuf, rbuf.size)
+                    upstreamSocket.receive(response)
+                    val target = clientAddress.get() ?: continue
+                    val out = build(response.address, response.port, response.data, response.length)
+                    clientSocket.send(DatagramPacket(out, out.size, target))
+                } catch (_: SocketTimeoutException) {
+                    // normal: let the loop check closed
+                } catch (_: Exception) {
+                    // keep the relay alive for the next datagram
+                }
+            }
+        }, "bipx-udp-in").apply { isDaemon = true }
+        inbound.start()
 
         val pipeline = ctx.pipeline()
         if (pipeline.get(io.netty.handler.codec.socksx.v5.Socks5CommandRequestDecoder::class.java) != null) {
